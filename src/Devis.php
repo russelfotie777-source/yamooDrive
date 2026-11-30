@@ -34,6 +34,14 @@ final class Devis
         $location = $jours * $prixJour;
         $rapatriement = self::rapatriement($d->lieuDepart, $d->lieuRetour);
         $limite = $d->debut->modify('-' . config('regles.annulation_gratuite_heures') . ' hours');
+        $tolerance = (int) config('regles.tolerance_retour_minutes');
+        // Le retour annoncé au client est le plus tôt de deux limites : la fin de la dernière
+        // journée payée, et la fin de l'heure de tolérance après le retour qu'il a choisi.
+        // Au-delà de la première, il paierait une journée de plus ; au-delà de la seconde, le
+        // véhicule peut être reparti avec un autre client. Parti lundi à 9 h pour un retour
+        // mercredi à 18 h, il paie trois journées mais doit rendre le véhicule à 19 h.
+        $retourPaye = $d->debut->modify('+' . ($jours * 24) . ' hours')->modify("+$tolerance minutes");
+        $retourGarde = $d->fin->modify("+$tolerance minutes");
         return [
             'jours' => $jours,
             'prix_jour' => $prixJour,
@@ -42,7 +50,7 @@ final class Devis
             'total' => $location + $rapatriement,
             'caution' => $d->formule === 'sans' ? (int) config('montants.caution_sans_chauffeur') : 0,
             'annulation_jusqua' => $limite > maintenant() ? $limite->format('Y-m-d H:i') : null,
-            'retour_tolere' => $d->debut->modify('+' . ($jours * 24) . ' hours')->modify('+' . config('regles.tolerance_retour_minutes') . ' minutes')->format('Y-m-d H:i'),
+            'retour_tolere' => min($retourPaye, $retourGarde)->format('Y-m-d H:i'),
         ];
     }
 }
