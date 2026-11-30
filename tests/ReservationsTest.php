@@ -356,6 +356,9 @@ final class ReservationsTest extends TestCase
             'en attente du paiement' => ['attente_paiement', 'en_cours', '+3 days', ['confirmer', 'payee', 'annuler', 'note']],
             'confirmée et payée, partie' => ['confirmee', 'paye', '-1 day', ['annuler', 'terminer', 'note']],
             'confirmée, à payer, partie' => ['confirmee', 'aucun', '-1 day', ['payee', 'annuler', 'terminer', 'note']],
+            // Le véhicule n'est pas encore parti : rien à rendre, la location ne se termine pas.
+            'confirmée et payée, à venir' => ['confirmee', 'paye', '+3 days', ['annuler', 'note']],
+            'confirmée, partie à l’instant' => ['confirmee', 'aucun', '+0 minutes', ['payee', 'annuler', 'terminer', 'note']],
             'terminée, à payer' => ['terminee', 'aucun', '-3 days', ['payee', 'note']],
             'expirée' => ['expiree', 'echec', '+3 days', ['note']],
             'payée trop tard' => ['expiree', 'paye', '+3 days', ['note']],
