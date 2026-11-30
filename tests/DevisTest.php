@@ -121,6 +121,35 @@ final class DevisTest extends TestCase
         $this->assertSame($debut->modify('+2 days')->setTime(10, 0)->format('Y-m-d H:i'), $devis['retour_tolere']);
     }
 
+    // Lundi 9 h – mercredi 18 h : trois journées payées, jusqu'à jeudi 10 h. Mais le
+    // véhicule n'est gardé au client que jusqu'à mercredi 19 h, la fin de son heure de
+    // tolérance : un autre client peut partir avec dès cette heure-là.
+    public function testRetourAnnonceAvantUnePartieDeJourneePayee(): void
+    {
+        $v = Flotte::trouve('jetour-x50');
+        $debut = maintenant()->modify('+10 days')->setTime(9, 0);
+        $d = $this->demande($v, 'sans', $debut, $debut->modify('+2 days')->setTime(18, 0));
+
+        $devis = Devis::calcule($d);
+
+        $this->assertSame(3, $devis['jours']);
+        $this->assertSame($debut->modify('+2 days')->setTime(19, 0)->format('Y-m-d H:i'), $devis['retour_tolere']);
+    }
+
+    // Lundi 9 h – mardi 10 h tient dans une journée grâce à la tolérance : rendu à 10 h 30,
+    // le véhicule serait encore gardé, mais une deuxième journée serait due.
+    public function testRetourAnnonceALaFinDeLaJourneePayee(): void
+    {
+        $v = Flotte::trouve('jetour-x50');
+        $debut = maintenant()->modify('+10 days')->setTime(9, 0);
+        $d = $this->demande($v, 'sans', $debut, $debut->modify('+1 day')->setTime(10, 0));
+
+        $devis = Devis::calcule($d);
+
+        $this->assertSame(1, $devis['jours']);
+        $this->assertSame($debut->modify('+1 day')->setTime(10, 0)->format('Y-m-d H:i'), $devis['retour_tolere']);
+    }
+
     public function testAnnulationGratuiteJusquaVingtQuatreHeuresAvant(): void
     {
         $v = Flotte::trouve('jetour-x50');
