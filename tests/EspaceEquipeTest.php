@@ -229,6 +229,23 @@ final class EspaceEquipeTest extends TestCase
         $this->assertSame([], array_filter($journal, fn ($l) => str_starts_with($l, 'Paiement encaissé à l’agence')));
     }
 
+    // Une réservation confirmée pour la semaine prochaine n'affiche pas « Retour du
+    // véhicule », et un formulaire envoyé quand même ne la termine pas.
+    public function testUneLocationAVenirNeSeTerminePas(): void
+    {
+        $debut = maintenant()->modify('+7 days')->setTime(9, 0);
+        $r = $this->reserve($debut, $debut->modify('+2 days'), 'confirmee');
+        $cookie = $this->connecteEquipe();
+
+        [, $page] = $this->demande('/equipe/reservations/' . $r['code'], null, $cookie);
+        preg_match('/name="_csrf" value="([a-f0-9]+)"/', $page, $csrf);
+        $this->assertStringNotContainsString('Terminer la location', $page);
+
+        $this->demande('/equipe/reservations/' . $r['code'], ['_csrf' => $csrf[1], 'action' => 'terminer', 'releve' => 'Rendu'], $cookie);
+
+        $this->assertSame('confirmee', Reservations::parCode($r['code'])['statut']);
+    }
+
     /** Réservation Mobile Money dont la demande, envoyée il y a une minute, a été validée (paiement de démonstration). */
     private function paiementValideSurLeTelephone(): array
     {

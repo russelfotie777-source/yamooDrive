@@ -352,21 +352,26 @@ final class ReservationsTest extends TestCase
     public static function actionsParStatut(): array
     {
         return [
-            'à confirmer' => ['demande', 'aucun', ['confirmer', 'payee', 'annuler', 'note']],
-            'en attente du paiement' => ['attente_paiement', 'en_cours', ['confirmer', 'payee', 'annuler', 'note']],
-            'confirmée et payée' => ['confirmee', 'paye', ['annuler', 'terminer', 'note']],
-            'confirmée, à payer' => ['confirmee', 'aucun', ['payee', 'annuler', 'terminer', 'note']],
-            'terminée, à payer' => ['terminee', 'aucun', ['payee', 'note']],
-            'expirée' => ['expiree', 'echec', ['note']],
-            'payée trop tard' => ['expiree', 'paye', ['note']],
-            'annulée' => ['annulee', 'aucun', ['note']],
+            'à confirmer' => ['demande', 'aucun', '+3 days', ['confirmer', 'payee', 'annuler', 'note']],
+            'en attente du paiement' => ['attente_paiement', 'en_cours', '+3 days', ['confirmer', 'payee', 'annuler', 'note']],
+            'confirmée et payée, partie' => ['confirmee', 'paye', '-1 day', ['annuler', 'terminer', 'note']],
+            'confirmée, à payer, partie' => ['confirmee', 'aucun', '-1 day', ['payee', 'annuler', 'terminer', 'note']],
+            // Le véhicule n'est pas encore parti : rien à rendre, la location ne se termine pas.
+            'confirmée et payée, à venir' => ['confirmee', 'paye', '+3 days', ['annuler', 'note']],
+            'confirmée, partie à l’instant' => ['confirmee', 'aucun', '+0 minutes', ['payee', 'annuler', 'terminer', 'note']],
+            'terminée, à payer' => ['terminee', 'aucun', '-3 days', ['payee', 'note']],
+            'expirée' => ['expiree', 'echec', '+3 days', ['note']],
+            'payée trop tard' => ['expiree', 'paye', '+3 days', ['note']],
+            'annulée' => ['annulee', 'aucun', '+3 days', ['note']],
         ];
     }
 
     #[DataProvider('actionsParStatut')]
-    public function testActionsDeLEquipeSelonLEtat(string $statut, string $paiement, array $attendues): void
+    public function testActionsDeLEquipeSelonLEtat(string $statut, string $paiement, string $depart, array $attendues): void
     {
-        $this->assertSame($attendues, Reservations::actionsEquipe(['statut' => $statut, 'paiement_statut' => $paiement]));
+        $debut = maintenant()->modify($depart)->format('Y-m-d H:i');
+
+        $this->assertSame($attendues, Reservations::actionsEquipe(['statut' => $statut, 'paiement_statut' => $paiement, 'debut' => $debut]));
     }
 
     // Délai de paiement dépassé et constaté, comme au passage suivant sur le site.
