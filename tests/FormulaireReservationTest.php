@@ -42,4 +42,18 @@ final class FormulaireReservationTest extends TestCase
         $this->assertStringContainsString('data-naissance-max="' . $debut->modify('-' . config('regles.age_minimum') . ' years')->format('Y-m-d') . '"', $form[0]);
         $this->assertStringContainsString('data-permis-max="' . $debut->modify('-' . config('regles.anciennete_permis_ans') . ' years')->format('Y-m-d') . '"', $form[0]);
     }
+
+    // Parti lundi 9 h pour un retour mercredi 18 h, le client paie trois journées. Le résumé
+    // lui annonçait un retour jeudi 10 h, alors qu'un autre client peut partir mercredi 19 h.
+    public function testLeResumeAnnonceLeRetourGardeAuClient(): void
+    {
+        $debut = maintenant()->modify('+5 days')->setTime(9, 0);
+        $fin = $debut->modify('+2 days')->setTime(18, 0);
+        $garde = $fin->modify('+' . config('regles.tolerance_retour_minutes') . ' minutes');
+        $params = http_build_query(['formule' => 'sans', 'debut' => $debut->format('Y-m-d\TH:i'), 'fin' => $fin->format('Y-m-d\TH:i')]);
+
+        [, $page] = $this->demande('/reserver/jetour-x70-plus?' . $params);
+
+        $this->assertStringContainsString(e('Retour au plus tard le ' . date_texte($garde, 'dMMMM') . ' à ' . heure($garde) . ', tolérance comprise'), $page);
+    }
 }
