@@ -47,7 +47,7 @@ final class Outils
             ],
             [
                 'name' => 'calculer_devis',
-                'description' => 'Calcule le prix exact d’une location (journées de 24 h, une heure de tolérance, frais de rapatriement si la ville de retour est différente) et vérifie la disponibilité.',
+                'description' => 'Calcule le prix exact d’une location (journées de 24 h, une heure de tolérance, frais de rapatriement si la ville de retour est différente) et vérifie la disponibilité. Si le véhicule n’est pas libre, libre_a_partir_de donne l’heure où il le redevient, ou retour_au_plus_tard l’heure de retour à proposer quand un autre départ suit de près.',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => [
@@ -116,8 +116,8 @@ final class Outils
             if ($avecDates) {
                 $libre = Disponibilite::estLibre($v, $d->debut, $d->fin);
                 $ligne['disponible'] = $libre;
-                if (!$libre && ($a = Disponibilite::libreA($v, $d->debut, $d->fin))) {
-                    $ligne['libre_a_partir_de'] = $a->format('Y-m-d H:i');
+                if (!$libre) {
+                    $ligne += self::conflit($v, $d);
                 }
                 $carte = Carte::depuis($v, $formule, $d);
             }
@@ -157,6 +157,19 @@ final class Outils
         ];
     }
 
+    // Ce qui gêne un véhicule pris : il est libre à partir d'une date, ou il faut le rendre
+    // plus tôt parce qu'un départ suit le retour de moins d'une heure de tolérance.
+    private static function conflit(array $v, Demande $d): array
+    {
+        if ($a = Disponibilite::libreA($v, $d->debut, $d->fin)) {
+            return ['libre_a_partir_de' => $a->format('Y-m-d H:i')];
+        }
+        if ($r = Disponibilite::retourAuPlusTard($v, $d->debut, $d->fin)) {
+            return ['retour_au_plus_tard' => $r->format('Y-m-d H:i')];
+        }
+        return [];
+    }
+
     public function devis(array $e, bool $preparer): array
     {
         $d = Demande::depuis([
@@ -186,8 +199,8 @@ final class Outils
             'annulation_gratuite_jusqua' => $devis['annulation_jusqua'],
             'disponible' => $libre,
         ];
-        if (!$libre && ($a = Disponibilite::libreA($d->vehicule, $d->debut, $d->fin))) {
-            $resultat['libre_a_partir_de'] = $a->format('Y-m-d H:i');
+        if (!$libre) {
+            $resultat += self::conflit($d->vehicule, $d);
         }
         if ($preparer && $libre) {
             $this->action = ['libelle' => t('Continuer la réservation'), 'lien' => url('/reserver/' . $d->vehicule['slug'], $d->versParams())];
