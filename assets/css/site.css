@@ -1262,6 +1262,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .cal-jour.cal-debut.cal-avec-fin { border-radius: 0; border-start-start-radius: var(--r-controle); border-end-start-radius: var(--r-controle); }
 .cal-jour.cal-fin { border-radius: 0; border-start-end-radius: var(--r-controle); border-end-end-radius: var(--r-controle); }
 .cal-jour.cal-debut.cal-fin { border-radius: var(--r-controle); }
+/* Jour où le véhicule revient ou repart : un trait sous la part de la journée déjà prise,
+   le matin au début, le soir à la fin. */
+.cal-jour.cal-partiel::before { content: ''; position: absolute; bottom: var(--e1); height: 2px; border-radius: var(--r-pilule); background: var(--texte-discret); }
+.cal-jour.cal-partiel-matin::before { inset-inline: 25% 50%; }
+.cal-jour.cal-partiel-soir::before { inset-inline: 50% 25%; }
+.cal-jour.cal-partiel-milieu::before { inset-inline: 37.5%; }
+.cal-jour.cal-debut.cal-partiel::before, .cal-jour.cal-fin.cal-partiel::before { background: currentColor; }
 .cal-jour.cal-aujourdhui::after { content: ''; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--r-pilule); background: currentColor; }
 .cal-heures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e6); margin-top: var(--e7); padding-top: var(--e7); border-top: 1px solid var(--bordure); }
 .cal-heures label { font-size: var(--t-14); font-weight: 600; color: var(--texte-fort); }
