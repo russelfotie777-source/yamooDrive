@@ -79,6 +79,20 @@ final class Disponibilite
         return $fins ? date_locale(max($fins)) : null;
     }
 
+    // La période est libre, mais un départ suit le retour de moins d'une heure de tolérance :
+    // heure de retour la plus tardive qui laisse cette heure au client avant ce départ.
+    public static function retourAuPlusTard(array $v, DateTimeImmutable $debut, DateTimeImmutable $fin): ?DateTimeImmutable
+    {
+        $f = $fin->format('Y-m-d H:i');
+        $genantes = self::genantes($v, $debut, $fin);
+        if (!$genantes || array_filter($genantes, fn ($o) => $o['debut'] < $f)) {
+            return null;
+        }
+        $limite = date_locale(min(array_column($genantes, 'debut')))
+            ->modify('-' . (int) config('regles.tolerance_retour_minutes') . ' minutes');
+        return $limite > $debut ? $limite : null;
+    }
+
     // Disponible maintenant ou prochaine date de retour, pour la liste sans dates.
     public static function etatActuel(array $v): ?DateTimeImmutable
     {
