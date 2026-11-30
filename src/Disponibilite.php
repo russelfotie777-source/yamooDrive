@@ -50,25 +50,47 @@ final class Disponibilite
 
     public static function estLibre(array $v, DateTimeImmutable $debut, DateTimeImmutable $fin, ?int $saufId = null): bool
     {
+        return count(self::genantes($v, $debut, $fin, $saufId)) < $v['unites'];
+    }
+
+    // Occupations qui gênent une location du $debut au $fin. La location demandée garde
+    // elle aussi son heure de tolérance : un départ prévu pendant cette heure gênerait son
+    // retour, que ce départ ait été réservé avant elle ou après.
+    private static function genantes(array $v, DateTimeImmutable $debut, DateTimeImmutable $fin, ?int $saufId = null): array
+    {
         $d = $debut->format('Y-m-d H:i');
-        $f = $fin->format('Y-m-d H:i');
-        $chevauchements = array_filter(
+        $f = $fin->modify('+' . (int) config('regles.tolerance_retour_minutes') . ' minutes')->format('Y-m-d H:i');
+        return array_filter(
             self::occupations($v['slug'], null, $saufId),
             fn ($o) => $o['debut'] < $f && $o['fin'] > $d
         );
-        return count($chevauchements) < $v['unites'];
     }
 
-    // Fin de l'occupation qui gêne la période demandée : « réservé jusqu'au … ».
+    // Fin de l'occupation qui gêne la période demandée : « réservé jusqu'au … ». Un départ
+    // qui ne gêne que l'heure de tolérance du retour n'y compte pas : le véhicule n'est pas
+    // pris pendant la location, il faut seulement le rendre plus tôt.
     public static function libreA(array $v, DateTimeImmutable $debut, DateTimeImmutable $fin): ?DateTimeImmutable
     {
-        $d = $debut->format('Y-m-d H:i');
         $f = $fin->format('Y-m-d H:i');
         $fins = array_map(
             fn ($o) => $o['fin'],
-            array_filter(self::occupations($v['slug']), fn ($o) => $o['debut'] < $f && $o['fin'] > $d)
+            array_filter(self::genantes($v, $debut, $fin), fn ($o) => $o['debut'] < $f)
         );
         return $fins ? date_locale(max($fins)) : null;
+    }
+
+    // La période est libre, mais un départ suit le retour de moins d'une heure de tolérance :
+    // heure de retour la plus tardive qui laisse cette heure au client avant ce départ.
+    public static function retourAuPlusTard(array $v, DateTimeImmutable $debut, DateTimeImmutable $fin): ?DateTimeImmutable
+    {
+        $f = $fin->format('Y-m-d H:i');
+        $genantes = self::genantes($v, $debut, $fin);
+        if (!$genantes || array_filter($genantes, fn ($o) => $o['debut'] < $f)) {
+            return null;
+        }
+        $limite = date_locale(min(array_column($genantes, 'debut')))
+            ->modify('-' . (int) config('regles.tolerance_retour_minutes') . ' minutes');
+        return $limite > $debut ? $limite : null;
     }
 
     // Disponible maintenant ou prochaine date de retour, pour la liste sans dates.

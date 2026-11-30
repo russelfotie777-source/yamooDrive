@@ -95,6 +95,9 @@ final class Simple
                         'vehicule' => $res['vehicule'], 'quand' => $quand, 'total' => $res['total'], 'duree' => nb_jours($res['jours']), 'formule' => $res['formule'],
                     ]));
                 }
+                if (isset($res['retour_au_plus_tard'])) {
+                    return $a(t('Le {vehicule} repart juste après ce retour : choisissez un retour au plus tard le {date} à {heure}.', ['vehicule' => $res['vehicule'], 'date' => date_texte($res['retour_au_plus_tard'], 'EEEEdMMMM'), 'heure' => heure($res['retour_au_plus_tard'])]));
+                }
                 $texte = t('Le {vehicule} est déjà réservé {quand}.', ['vehicule' => $res['vehicule'], 'quand' => $quand]);
                 if (isset($res['libre_a_partir_de'])) {
                     $texte .= ' ' . t('Il est libre à partir du {date} à {heure}.', ['date' => date_texte($res['libre_a_partir_de'], 'EEEEdMMMM'), 'heure' => heure($res['libre_a_partir_de'])]);

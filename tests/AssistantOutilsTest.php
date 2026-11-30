@@ -98,6 +98,23 @@ final class AssistantOutilsTest extends TestCase
         $this->assertFalse($outils->cartes[0]['disponible']);
     }
 
+    // Un client part mardi à 9 h : rendre le véhicule mardi à 9 h prendrait son heure de
+    // tolérance sur ce départ. L'outil dit l'heure de retour à proposer, sans bouton.
+    public function testDevisDonneLeRetourAuPlusTardAvantUnDepart(): void
+    {
+        $this->bloque('jetour-t2', '+1 day', '+2 days');
+        $tolerance = config('regles.tolerance_retour_minutes');
+        $outils = new Outils();
+
+        $r = $outils->execute('preparer_reservation', $this->entree('jetour-t2', '+0 hours', '+1 day'));
+
+        $this->assertFalse($r['disponible']);
+        $this->assertSame($this->a("+1 day -$tolerance minutes"), $r['retour_au_plus_tard']);
+        $this->assertArrayNotHasKey('libre_a_partir_de', $r);
+        $this->assertNull($outils->action);
+        $this->assertStringStartsWith('Retour au plus tard le ', $outils->cartes[0]['etat']);
+    }
+
     public function testRechercheMetLesVehiculesLibresDAbordPuisLesMoinsChers(): void
     {
         $sansChauffeur = Flotte::filtre(null, 'sans');
