@@ -120,7 +120,9 @@ final class Admin
         // Une page restée ouverte peut proposer une action dépassée : confirmer une
         // réservation expirée dont le véhicule a été repris ferait une double location.
         if (!in_array($action, Reservations::actionsEquipe($r), true)) {
-            $_SESSION['erreur_equipe'] = 'Rien n’a été modifié : la réservation est passée à « ' . Reservations::STATUTS[$r['statut']] . ' » entre-temps.';
+            $_SESSION['erreur_equipe'] = $action === 'payee' && $r['paiement_statut'] === 'paye'
+                ? 'Rien n’a été modifié : le paiement de ' . fcfa($r['total']) . ' est arrivé entre-temps.'
+                : 'Rien n’a été modifié : la réservation est passée à « ' . Reservations::STATUTS[$r['statut']] . ' » entre-temps.';
             redirige(url('/equipe/reservations/' . $code));
         }
         switch ($action) {
