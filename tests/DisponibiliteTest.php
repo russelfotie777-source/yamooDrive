@@ -183,7 +183,13 @@ final class DisponibiliteTest extends TestCase
         $this->assertSame($rendu->format('Y-m-d H:i'), Disponibilite::etatActuel($this->v)?->format('Y-m-d H:i'));
         $this->assertFalse(Disponibilite::estLibre($this->v, maintenant(), maintenant()->modify('+1 day')));
         $this->assertTrue(Disponibilite::estLibre($this->v, $rendu, $rendu->modify('+1 day')));
-        $this->assertContains(maintenant()->format('Y-m-d'), Disponibilite::joursPris($this->v));
+        // Aujourd'hui, aucun retour possible ; un départ seulement après l'heure de tolérance.
+        $calendrier = Disponibilite::calendrier($this->v);
+        $aujourdhui = maintenant()->format('Y-m-d');
+        if (!in_array($aujourdhui, $calendrier['pris'], true)) {
+            $this->assertNull($calendrier['partiels'][$aujourdhui]['retour']);
+            $this->assertGreaterThanOrEqual($rendu->format('H:i'), $calendrier['partiels'][$aujourdhui]['depart']);
+        }
     }
 
     public function testLocationDontLaToleranceEstPasseeNeComptePlus(): void
@@ -196,15 +202,19 @@ final class DisponibiliteTest extends TestCase
         $this->assertSame([], Disponibilite::occupations('jetour-t2'));
     }
 
-    public function testJoursPrisPourLeCalendrier(): void
+    // Du lundi 9 h au mercredi 9 h : mardi est pris. Lundi, un autre client peut rendre le
+    // véhicule jusqu'à 8 h, son heure de tolérance comprise ; mercredi, partir dès 10 h.
+    public function testCalendrierDUneLocationDeLundiAMercredi(): void
     {
-        // Du lundi 9 h au mercredi 9 h : lundi, mardi et mercredi (heure de tolérance comprise).
         $this->reserve('+0 hours', '+2 days', 'confirmee');
 
-        $this->assertSame(
-            [$this->lundi->format('Y-m-d'), $this->lundi->modify('+1 day')->format('Y-m-d'), $this->lundi->modify('+2 days')->format('Y-m-d')],
-            Disponibilite::joursPris($this->v)
-        );
+        $this->assertSame([
+            'pris' => [$this->lundi->modify('+1 day')->format('Y-m-d')],
+            'partiels' => [
+                $this->lundi->format('Y-m-d') => ['depart' => null, 'retour' => '08:00'],
+                $this->lundi->modify('+2 days')->format('Y-m-d') => ['depart' => '10:00', 'retour' => null],
+            ],
+        ], Disponibilite::calendrier($this->v));
     }
 
     private function libre(string $debut, string $fin): bool

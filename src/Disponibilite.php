@@ -9,6 +9,10 @@ use DateTimeImmutable;
 // L'heure de tolérance au retour reste réservée au client.
 final class Disponibilite
 {
+    // Heures que le calendrier propose au départ et au retour.
+    public const PREMIERE_HEURE = '06:00';
+    public const DERNIERE_HEURE = '22:00';
+
     /**
      * « fin » compte l'heure de tolérance. Une réservation donne aussi son code, son état et
      * son heure de retour prévue (« retour »), pour l'espace équipe.
@@ -105,19 +109,75 @@ final class Disponibilite
         return null;
     }
 
-    /** @return list<string> jours (AAAA-MM-JJ) touchés par une occupation, pour le calendrier */
-    public static function joursPris(array $v, int $horizon = 180): array
+    /**
+     * Jours (AAAA-MM-JJ) touchés par une occupation, pour le calendrier. Un jour où le
+     * véhicule revient le matin reste ouvert à un départ l'après-midi, un jour où il repart
+     * le soir reste ouvert à un retour le matin : « partiels » donne, pour chacun, l'heure
+     * de départ la plus tôt et l'heure de retour la plus tardive (null : impossible), aux
+     * demi-heures du calendrier. « pris » liste les jours où ni l'un ni l'autre n'est possible.
+     * @return array{pris: list<string>, partiels: array<string, array{depart: ?string, retour: ?string}>}
+     */
+    public static function calendrier(array $v, int $horizon = 180): array
     {
-        $jours = [];
+        $tolerance = (int) config('regles.tolerance_retour_minutes');
         $limite = maintenant()->modify("+$horizon days")->format('Y-m-d');
+        $parJour = [];
         foreach (self::occupations($v['slug']) as $o) {
             $j = date_locale(substr($o['debut'], 0, 10));
             $fin = date_locale($o['fin']);
             while ($j < $fin && $j->format('Y-m-d') <= $limite) {
-                $jours[$j->format('Y-m-d')] = true;
+                $parJour[$j->format('Y-m-d')][] = $o;
                 $j = $j->modify('+1 day');
             }
         }
-        return array_keys($jours);
+        ksort($parJour);
+        $pris = [];
+        $partiels = [];
+        foreach ($parJour as $jour => $liste) {
+            $minuit = "$jour 00:00";
+            $lendemain = date_locale($jour)->modify('+1 day')->format('Y-m-d 00:00');
+            // Partir pour plusieurs jours : le véhicule doit être libre jusqu'à minuit.
+            $depart = null;
+            if (!array_filter($liste, fn ($o) => $o['fin'] > $lendemain)) {
+                $depart = self::dansLaJournee($jour, self::demiHeure(max(array_column($liste, 'fin')), false), true);
+            }
+            // Revenir d'une location commencée avant : libre depuis minuit, et l'heure de
+            // tolérance doit tenir avant le prochain départ.
+            $retour = null;
+            if (!array_filter($liste, fn ($o) => $o['debut'] <= $minuit)) {
+                $retour = self::dansLaJournee($jour, self::demiHeure(date_locale(min(array_column($liste, 'debut')))->modify("-$tolerance minutes")->format('Y-m-d H:i'), true), false);
+            }
+            if ($depart === null && $retour === null) {
+                $pris[] = $jour;
+            } elseif ($depart !== self::PREMIERE_HEURE || $retour !== self::DERNIERE_HEURE) {
+                $partiels[$jour] = ['depart' => $depart, 'retour' => $retour];
+            }
+        }
+        return ['pris' => $pris, 'partiels' => $partiels];
+    }
+
+    // Heure du calendrier pour ce moment du jour, null s'il tombe un autre jour ou hors des
+    // heures proposées du mauvais côté. Un départ possible dès 1 h l'est dès la première
+    // heure, mais pas un départ possible dès 23 h ; un retour, l'inverse.
+    private static function dansLaJournee(string $jour, string $moment, bool $depart): ?string
+    {
+        $heure = substr($moment, 11);
+        if (substr($moment, 0, 10) !== $jour) {
+            return null;
+        }
+        if ($depart) {
+            return $heure > self::DERNIERE_HEURE ? null : max($heure, self::PREMIERE_HEURE);
+        }
+        return $heure < self::PREMIERE_HEURE ? null : min($heure, self::DERNIERE_HEURE);
+    }
+
+    // « AAAA-MM-JJ HH:MM » arrondi à la demi-heure : vers le bas pour un retour, vers le haut
+    // pour un départ, pour ne jamais proposer une heure qui gêne.
+    private static function demiHeure(string $moment, bool $versLeBas): string
+    {
+        $d = date_locale($moment);
+        $minutes = (int) $d->format('i');
+        $arrondi = $versLeBas ? intdiv($minutes, 30) * 30 : (int) ceil($minutes / 30) * 30;
+        return $d->setTime((int) $d->format('H'), 0)->modify("+$arrondi minutes")->format('Y-m-d H:i');
     }
 }

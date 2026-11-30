@@ -93,7 +93,7 @@ $categories = config('categories');
 
     <aside class="fiche-reservation" id="reserver" aria-labelledby="t-reserver">
       <form class="carte-resa" action="<?= url('/reserver/' . $v['slug']) ?>" method="get" data-resa
-            data-vehicule="<?= e($v['slug']) ?>" data-pris="<?= e(json_encode($joursPris)) ?>" data-min="<?= e($min) ?>"
+            data-vehicule="<?= e($v['slug']) ?>" data-pris="<?= e(json_encode($calendrier['pris'])) ?>" data-partiels="<?= e(json_encode($calendrier['partiels'] ?: new stdClass())) ?>" data-min="<?= e($min) ?>"
             data-tarifs="<?= e(json_encode(array_map('fcfa', $v['tarifs']), JSON_UNESCAPED_UNICODE)) ?>">
         <h2 id="t-reserver" class="visuellement-cache"><?= e(t('Réserver le {nom}', ['nom' => $v['court']])) ?></h2>
         <p class="resa-prix"><?= h('<strong data-resa-prix-jour>{prix}</strong> par jour', ['prix' => fcfa($v['tarifs'][$demande->formule])]) ?></p>

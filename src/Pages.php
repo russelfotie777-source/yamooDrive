@@ -104,7 +104,7 @@ final class Pages
             'devis' => $devis,
             'libre' => $libre,
             'indisponible' => $indisponible,
-            'joursPris' => Disponibilite::joursPris($v),
+            'calendrier' => Disponibilite::calendrier($v),
             'semblables' => self::cartes($semblables, null),
             'flash' => self::flash(),
         ]);
