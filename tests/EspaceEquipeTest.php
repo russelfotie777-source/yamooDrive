@@ -195,6 +195,56 @@ final class EspaceEquipeTest extends TestCase
         $this->assertSame(303, $this->demande('/equipe/flotte', null, $cookie)[0]);
     }
 
+    // Le client a validé sur son téléphone puis fermé sa page : aucune page ne l'a constaté
+    // et le site n'a pas été prévenu. L'équipe qui ouvre la réservation voit le paiement reçu.
+    public function testLaPageDeLaReservationMontreLePaiementValideSurLeTelephone(): void
+    {
+        $r = $this->paiementValideSurLeTelephone();
+
+        [$code, $page] = $this->demande('/equipe/reservations/' . $r['code'], null, $this->connecteEquipe());
+
+        $this->assertSame(200, $code);
+        $this->assertStringContainsString('<span class="statut statut-confirmee">Confirmée</span>', $page);
+        $this->assertStringContainsString(' · payé', $page);
+        $this->assertStringNotContainsString('value="payee"', $page);
+        $this->assertSame('paye', Reservations::parCode($r['code'])['paiement_statut']);
+    }
+
+    // Même chose depuis une page de l'équipe restée ouverte : « Marquer comme payée » ne fait
+    // pas encaisser une seconde fois à l'agence un montant déjà reçu.
+    public function testMarquerCommePayeeRefuseQuandLePaiementEstArrive(): void
+    {
+        $r = $this->paiementValideSurLeTelephone();
+        $cookie = $this->connecteEquipe();
+        [, $page] = $this->demande('/equipe', null, $cookie);
+        preg_match('/name="_csrf" value="([a-f0-9]+)"/', $page, $csrf);
+
+        [$code] = $this->demande('/equipe/reservations/' . $r['code'], ['_csrf' => $csrf[1], 'action' => 'payee'], $cookie);
+        [, $page] = $this->demande('/equipe/reservations/' . $r['code'], null, $cookie);
+
+        $this->assertSame(303, $code);
+        $this->assertStringContainsString('Rien n’a été modifié : le paiement de ' . fcfa($r['total']) . ' est arrivé entre-temps.', $page);
+        $journal = array_column(Reservations::journal($r['id']), 'detail');
+        $this->assertContains('Paiement reçu : ' . fcfa($r['total']) . '.', $journal);
+        $this->assertSame([], array_filter($journal, fn ($l) => str_starts_with($l, 'Paiement encaissé à l’agence')));
+    }
+
+    /** Réservation Mobile Money dont la demande, envoyée il y a une minute, a été validée (paiement de démonstration). */
+    private function paiementValideSurLeTelephone(): array
+    {
+        $debut = maintenant()->modify('+3 days')->setTime(9, 0);
+        $r = $this->reserve($debut, $debut->modify('+2 days'), 'attente_paiement');
+        Reservations::maj($r['id'], [
+            'paiement_mode' => 'mobile',
+            'paiement_operateur' => 'mtn',
+            'paiement_numero' => '+237672894084',
+            'paiement_reference' => 'DEMO-' . $r['code'] . '-' . (time() - 60),
+            'paiement_statut' => 'en_cours',
+            'expire_le' => maintenant()->modify('+29 minutes')->format('Y-m-d H:i'),
+        ]);
+        return Reservations::parCode($r['code']);
+    }
+
     /** Bloque le Jetour T2 depuis la page Flotte et rend la page affichée ensuite. */
     private function bloque(DateTimeImmutable $du, DateTimeImmutable $au): string
     {
