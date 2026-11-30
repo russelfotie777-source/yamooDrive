@@ -22,7 +22,7 @@ final class Langue
         'Passer en mode clair', 'Passer en mode sombre', 'Lien copié', 'Copiez ce lien :',
         'Ajouter une date', 'Choisir les dates', 'Mois précédent', 'Mois suivant', 'Heure de départ', 'Heure de retour',
         'Effacer les dates', 'Valider', 'Du {debut} au {fin}', 'Touchez le jour du retour', 'Touchez le jour du départ',
-        'déjà réservé', 'départ', 'retour',
+        'déjà réservé', 'départ', 'retour', 'libre dès {heure}', 'retour possible jusqu’à {heure}',
         'Choisir mes dates', 'Réserver', 'par jour', 'Vérifiez les dates.',
         'Le prix n’a pas pu être calculé. Vérifiez votre connexion puis réessayez.',
         'Envoyer ma demande', 'Payer {total}', 'Âge vérifié pour la date de départ.', 'Ancienneté du permis vérifiée.',
