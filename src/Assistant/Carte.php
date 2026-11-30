@@ -35,11 +35,22 @@ final class Carte
             $carte['unite'] = t('pour {duree}', ['duree' => nb_jours($devis['jours'])]);
             $carte['disponible'] = Disponibilite::estLibre($v, $d->debut, $d->fin);
             if (!$carte['disponible']) {
-                $libre = Disponibilite::libreA($v, $d->debut, $d->fin);
-                $carte['etat'] = $libre ? t('Réservé jusqu’au {date}, {heure}', ['date' => date_texte($libre, 'dMMM'), 'heure' => heure($libre)]) : t('Réservé à ces dates');
+                $carte['etat'] = self::etat($v, $d);
             }
             $carte['lien'] = url('/vehicules/' . $v['slug'], $copie->versParams());
         }
         return $carte;
+    }
+
+    // Mention courte d'un véhicule pris, sur les cartes du catalogue et de l'assistant.
+    public static function etat(array $v, Demande $d): string
+    {
+        if ($libre = Disponibilite::libreA($v, $d->debut, $d->fin)) {
+            return t('Réservé jusqu’au {date}, {heure}', ['date' => date_texte($libre, 'dMMM'), 'heure' => heure($libre)]);
+        }
+        if ($retour = Disponibilite::retourAuPlusTard($v, $d->debut, $d->fin)) {
+            return t('Retour au plus tard le {date}, {heure}', ['date' => date_texte($retour, 'dMMM'), 'heure' => heure($retour)]);
+        }
+        return t('Réservé à ces dates');
     }
 }

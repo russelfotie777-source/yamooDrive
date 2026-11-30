@@ -8,9 +8,6 @@ $min = maintenant()->modify('+' . config('regles.delai_minimum_heures') . ' hour
 $galerie = $v['galerie'];
 $r = config('regles');
 $categories = config('categories');
-$indisponible = $libreA
-    ? t('Réservé jusqu’au {date} à {heure}. Choisissez d’autres dates.', ['date' => date_texte($libreA, 'EEEEdMMMM'), 'heure' => heure($libreA)])
-    : t('Déjà réservé à ces dates. Choisissez d’autres dates.');
 ?>
 <div class="conteneur fiche">
   <nav class="fil" aria-label="<?= e(t('Fil d’Ariane')) ?>">

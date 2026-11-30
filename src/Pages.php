@@ -3,6 +3,7 @@
 namespace Yamoo;
 
 use Yamoo\Assistant\Assistant;
+use Yamoo\Assistant\Carte;
 use Yamoo\Paiement\NotchPay;
 use Yamoo\Paiement\Paiement;
 
@@ -62,8 +63,7 @@ final class Pages
                 $c['jours'] = $devis['jours'];
                 $c['disponible'] = Disponibilite::estLibre($v, $d->debut, $d->fin);
                 if (!$c['disponible']) {
-                    $libre = Disponibilite::libreA($v, $d->debut, $d->fin);
-                    $c['etat'] = $libre ? t('Réservé jusqu’au {date}, {heure}', ['date' => date_texte($libre, 'dMMM'), 'heure' => heure($libre)]) : t('Réservé à ces dates');
+                    $c['etat'] = Carte::etat($v, $d);
                 }
                 $c['lien'] = url('/vehicules/' . $v['slug'], $copie->versParams());
             } else {
@@ -85,11 +85,11 @@ final class Pages
         $d = Demande::depuis($_GET, $v);
         $devis = null;
         $libre = null;
-        $libreA = null;
+        $indisponible = null;
         if ($d->aDesDates() && $d->valide()) {
             $devis = Devis::calcule($d);
             $libre = Disponibilite::estLibre($v, $d->debut, $d->fin);
-            $libreA = $libre ? null : Disponibilite::libreA($v, $d->debut, $d->fin);
+            $indisponible = $libre ? null : self::indisponible($v, $d);
         }
         $semblables = array_slice(array_filter(Flotte::tous(), fn ($x) => $x['categorie'] === $v['categorie'] && $x['slug'] !== $slug), 0, 4);
         if (count($semblables) < 2) {
@@ -103,11 +103,24 @@ final class Pages
             'demande' => $d,
             'devis' => $devis,
             'libre' => $libre,
-            'libreA' => $libreA,
+            'indisponible' => $indisponible,
             'joursPris' => Disponibilite::joursPris($v),
             'semblables' => self::cartes($semblables, null),
             'flash' => self::flash(),
         ]);
+    }
+
+    // Pourquoi le véhicule n'est pas libre, et quoi changer : partir plus tard, ou rendre
+    // le véhicule plus tôt quand un départ suit le retour de moins d'une heure de tolérance.
+    private static function indisponible(array $v, Demande $d): string
+    {
+        if ($libreA = Disponibilite::libreA($v, $d->debut, $d->fin)) {
+            return t('Réservé jusqu’au {date} à {heure}. Choisissez d’autres dates.', ['date' => date_texte($libreA, 'EEEEdMMMM'), 'heure' => heure($libreA)]);
+        }
+        if ($retour = Disponibilite::retourAuPlusTard($v, $d->debut, $d->fin)) {
+            return t('Le véhicule repart juste après. Choisissez un retour au plus tard le {date} à {heure}.', ['date' => date_texte($retour, 'EEEEdMMMM'), 'heure' => heure($retour)]);
+        }
+        return t('Déjà réservé à ces dates. Choisissez d’autres dates.');
     }
 
     public static function reserver(string $slug): void
@@ -435,11 +448,10 @@ final class Pages
         }
         $devis = Devis::calcule($d);
         $libre = Disponibilite::estLibre($v, $d->debut, $d->fin);
-        $libreA = $libre ? null : Disponibilite::libreA($v, $d->debut, $d->fin);
         json([
             'ok' => true,
             'disponible' => $libre,
-            'message' => $libre ? null : ($libreA ? t('Réservé jusqu’au {date} à {heure}. Choisissez d’autres dates.', ['date' => date_texte($libreA, 'EEEEdMMMM'), 'heure' => heure($libreA)]) : t('Déjà réservé à ces dates. Choisissez d’autres dates.')),
+            'message' => $libre ? null : self::indisponible($v, $d),
             'jours' => $devis['jours'],
             'lignes' => array_values(array_filter([
                 [fcfa($devis['prix_jour']) . ' × ' . nb_jours($devis['jours']), fcfa($devis['montant_location'])],
