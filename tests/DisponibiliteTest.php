@@ -48,6 +48,53 @@ final class DisponibiliteTest extends TestCase
         $this->assertTrue($this->libre("+2 days +$tolerance minutes", '+3 days'));
     }
 
+    // Mardi 9 h, un client part. Une location qui rendrait le véhicule mardi à 9 h prendrait
+    // son heure de tolérance sur ce départ : refusée, comme si elle avait été réservée en premier.
+    public function testLHeureDeToleranceVautQuelQueSoitLOrdreDesReservations(): void
+    {
+        $tolerance = config('regles.tolerance_retour_minutes');
+        $this->reserve('+1 day', '+2 days', 'confirmee');
+
+        $this->assertFalse($this->libre('+0 hours', '+1 day'));
+        $this->assertFalse($this->libre('+0 hours', '+1 day -' . ($tolerance - 1) . ' minutes'));
+        $this->assertTrue($this->libre('+0 hours', "+1 day -$tolerance minutes"));
+
+        Base::pdo()->exec('DELETE FROM reservations');
+        $this->reserve('+0 hours', '+1 day', 'confirmee');
+        $this->assertFalse($this->libre('+1 day', '+2 days'));
+    }
+
+    public function testRetourAuPlusTardAvantUnDepartQuiSuit(): void
+    {
+        $tolerance = config('regles.tolerance_retour_minutes');
+        $this->reserve('+1 day', '+2 days', 'confirmee');
+
+        $retour = Disponibilite::retourAuPlusTard($this->v, $this->lundi, $this->lundi->modify('+1 day'));
+
+        $this->assertSame($this->a("+1 day -$tolerance minutes"), $retour?->format('Y-m-d H:i'));
+        // Le véhicule n'est pas pris pendant la location : rien à dire de « réservé jusqu'au ».
+        $this->assertNull(Disponibilite::libreA($this->v, $this->lundi, $this->lundi->modify('+1 day')));
+        $this->assertTrue(Disponibilite::estLibre($this->v, $this->lundi, $retour));
+    }
+
+    public function testPasDeRetourAuPlusTardQuandLaLocationChevaucheUnDepart(): void
+    {
+        $this->reserve('+1 day', '+2 days', 'confirmee');
+
+        $this->assertNull(Disponibilite::retourAuPlusTard($this->v, $this->lundi, $this->lundi->modify('+1 day +1 hour')));
+        $this->assertNotNull(Disponibilite::libreA($this->v, $this->lundi, $this->lundi->modify('+1 day +1 hour')));
+        $this->assertNull(Disponibilite::retourAuPlusTard($this->v, $this->lundi->modify('+3 days'), $this->lundi->modify('+4 days')));
+    }
+
+    // Un départ moins d'une heure après le départ demandé : aucun retour ne laisse l'heure de
+    // tolérance avant lui, le véhicule est simplement pris.
+    public function testPasDeRetourAvantLeDepartDemande(): void
+    {
+        $this->reserve('+30 minutes', '+1 day', 'confirmee');
+
+        $this->assertNull(Disponibilite::retourAuPlusTard($this->v, $this->lundi, $this->lundi->modify('+20 minutes')));
+    }
+
     public function testDemandeAConfirmerOccupeAussi(): void
     {
         $this->reserve('+0 hours', '+1 day', 'demande');
