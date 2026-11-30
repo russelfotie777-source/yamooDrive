@@ -183,7 +183,9 @@ final class Reservations
         if (in_array($r['statut'], ['demande', 'confirmee', 'attente_paiement'], true)) {
             $actions[] = 'annuler';
         }
-        if ($r['statut'] === 'confirmee') {
+        // Terminer rend le véhicule libre et remercie le client d'avoir roulé : pas avant
+        // le départ. Pour une réservation à venir, c'est « Annuler ».
+        if ($r['statut'] === 'confirmee' && date_locale($r['debut']) <= maintenant()) {
             $actions[] = 'terminer';
         }
         $actions[] = 'note';
