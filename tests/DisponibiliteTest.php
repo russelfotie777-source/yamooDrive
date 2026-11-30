@@ -74,13 +74,16 @@ final class DisponibiliteTest extends TestCase
         $this->assertTrue($this->libre('+0 hours', '+1 day'));
     }
 
+    // Le blocage commence à la fin de l'heure de tolérance au plus tôt, comme un départ.
     public function testBlocageDeLEquipe(): void
     {
         Base::pdo()->prepare('INSERT INTO indisponibilites (vehicule, debut, fin, motif, cree_le) VALUES (?, ?, ?, ?, ?)')
             ->execute(['jetour-t2', $this->a('+1 day'), $this->a('+2 days'), 'Vidange', $this->a('-7 days')]);
+        $tolerance = config('regles.tolerance_retour_minutes');
 
         $this->assertFalse($this->libre('+0 hours', '+1 day +1 hour'));
-        $this->assertTrue($this->libre('+0 hours', '+1 day'));
+        $this->assertFalse($this->libre('+0 hours', '+1 day'));
+        $this->assertTrue($this->libre('+0 hours', "+1 day -$tolerance minutes"));
         $this->assertSame('blocage', Disponibilite::occupations('jetour-t2')[0]['type']);
     }
 
