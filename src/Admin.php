@@ -2,6 +2,8 @@
 
 namespace Yamoo;
 
+use Yamoo\Paiement\Paiement;
+
 // Espace équipe : suivi des réservations, pièces des conducteurs, blocage de dates.
 final class Admin
 {
@@ -74,11 +76,7 @@ final class Admin
     public static function reservation(string $code): void
     {
         self::exigeConnexion();
-        Reservations::expire();
-        $r = Reservations::parCode($code);
-        if (!$r) {
-            redirige(url('/equipe'));
-        }
+        $r = self::actuelle($code);
         vue('admin/reservation', [
             'titre' => $r['code'],
             'page' => 'equipe',
@@ -99,15 +97,25 @@ final class Admin
         return $m;
     }
 
-    public static function action(string $code): void
+    // La réservation telle qu'elle est maintenant. Le client a pu valider le paiement sur
+    // son téléphone puis fermer sa page avant qu'elle le constate, et Notch Pay ne prévient
+    // pas toujours aussitôt : on demande où en est le paiement avant de l'afficher à l'équipe
+    // ou de la laisser agir, pour qu'elle n'encaisse pas à l'agence un montant déjà payé.
+    private static function actuelle(string $code): array
     {
-        self::exigeConnexion();
-        verifie_csrf();
         Reservations::expire();
         $r = Reservations::parCode($code);
         if (!$r) {
             redirige(url('/equipe'));
         }
+        return Paiement::verifie($r);
+    }
+
+    public static function action(string $code): void
+    {
+        self::exigeConnexion();
+        verifie_csrf();
+        $r = self::actuelle($code);
         $action = $_POST['action'] ?? '';
         // Une page restée ouverte peut proposer une action dépassée : confirmer une
         // réservation expirée dont le véhicule a été repris ferait une double location.
