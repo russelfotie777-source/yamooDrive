@@ -112,6 +112,21 @@ final class AssistantSimpleTest extends TestCase
         );
     }
 
+    // Le Prado repart après-demain à 9 h : rendu à cette heure, il prendrait son heure de
+    // tolérance sur ce départ. La réponse dit jusqu'à quand le rendre, pas « déjà réservé ».
+    public function testRetourAuPlusTardQuandUnDepartSuitLeRetour(): void
+    {
+        $depart = maintenant()->modify('tomorrow')->setTime(9, 0)->modify('+1 day');
+        $retour = $depart->modify('-' . config('regles.tolerance_retour_minutes') . ' minutes');
+        Base::pdo()->prepare('INSERT INTO indisponibilites (vehicule, debut, fin, motif, cree_le) VALUES (?, ?, ?, ?, ?)')
+            ->execute(['toyota-prado', $depart->format('Y-m-d H:i'), $depart->modify('+2 days')->format('Y-m-d H:i'), null, maintenant()->format('Y-m-d H:i:s')]);
+
+        $this->assertSame(
+            'Le Toyota Land Cruiser Prado repart juste après ce retour : choisissez un retour au plus tard le ' . date_texte($retour, 'EEEEdMMMM') . ' à ' . heure($retour) . '.',
+            $this->reponse('Le Prado est-il libre demain ?')
+        );
+    }
+
     private function reponse(string $question): string
     {
         return (new Simple())->reponds([['role' => 'user', 'texte' => $question]])['texte'];
