@@ -183,7 +183,13 @@ final class DisponibiliteTest extends TestCase
         $this->assertSame($rendu->format('Y-m-d H:i'), Disponibilite::etatActuel($this->v)?->format('Y-m-d H:i'));
         $this->assertFalse(Disponibilite::estLibre($this->v, maintenant(), maintenant()->modify('+1 day')));
         $this->assertTrue(Disponibilite::estLibre($this->v, $rendu, $rendu->modify('+1 day')));
-        $this->assertContains(maintenant()->format('Y-m-d'), Disponibilite::joursPris($this->v));
+        // Aujourd'hui, aucun retour possible ; un départ seulement après l'heure de tolérance.
+        $calendrier = Disponibilite::calendrier($this->v);
+        $aujourdhui = maintenant()->format('Y-m-d');
+        if (!in_array($aujourdhui, $calendrier['pris'], true)) {
+            $this->assertNull($calendrier['partiels'][$aujourdhui]['retour']);
+            $this->assertGreaterThanOrEqual($rendu->format('H:i'), $calendrier['partiels'][$aujourdhui]['depart']);
+        }
     }
 
     public function testLocationDontLaToleranceEstPasseeNeComptePlus(): void
@@ -196,15 +202,79 @@ final class DisponibiliteTest extends TestCase
         $this->assertSame([], Disponibilite::occupations('jetour-t2'));
     }
 
-    public function testJoursPrisPourLeCalendrier(): void
+    // Du lundi 9 h au mercredi 9 h : mardi est pris. Lundi, un autre client peut rendre le
+    // véhicule jusqu'à 8 h, son heure de tolérance comprise ; mercredi, partir dès 10 h.
+    public function testCalendrierDUneLocationDeLundiAMercredi(): void
     {
-        // Du lundi 9 h au mercredi 9 h : lundi, mardi et mercredi (heure de tolérance comprise).
         $this->reserve('+0 hours', '+2 days', 'confirmee');
 
+        $this->assertSame([
+            'pris' => [$this->lundi->modify('+1 day')->format('Y-m-d')],
+            'partiels' => [
+                $this->lundi->format('Y-m-d') => ['depart' => null, 'retour' => '08:00'],
+                $this->lundi->modify('+2 days')->format('Y-m-d') => ['depart' => '10:00', 'retour' => null],
+            ],
+        ], Disponibilite::calendrier($this->v));
+    }
+
+    // Rendu mardi à 10 h 15, le véhicule est gardé jusqu'à 11 h 15 : le calendrier propose
+    // de partir dès 11 h 30, la demi-heure suivante. Le serveur accepte ce départ.
+    public function testJourDeRetourOuvertAuDepartALaDemiHeureSuivante(): void
+    {
+        $this->reserve('-1 day', '+1 day +75 minutes', 'confirmee');
+        $mardi = $this->lundi->modify('+1 day');
+
+        $this->assertSame(['depart' => '11:30', 'retour' => null], Disponibilite::calendrier($this->v)['partiels'][$mardi->format('Y-m-d')]);
+        $this->assertTrue(Disponibilite::estLibre($this->v, $mardi->setTime(11, 30), $mardi->modify('+2 days')));
+    }
+
+    // Départ jeudi à 17 h 45 : un retour jeudi est possible jusqu'à 16 h 30, la demi-heure
+    // d'avant qui laisse l'heure de tolérance. Le serveur accepte ce retour.
+    public function testJourDeDepartOuvertAuRetourALaDemiHeurePrecedente(): void
+    {
+        $this->reserve('+3 days +525 minutes', '+5 days', 'confirmee');
+        $jeudi = $this->lundi->modify('+3 days');
+
+        $this->assertSame(['depart' => null, 'retour' => '16:30'], Disponibilite::calendrier($this->v)['partiels'][$jeudi->format('Y-m-d')]);
+        $this->assertTrue(Disponibilite::estLibre($this->v, $this->lundi->modify('+1 day'), $jeudi->setTime(16, 30)));
+    }
+
+    // Une course de 10 h à 14 h : retour possible jusqu'à 9 h, départ dès 15 h.
+    public function testLocationDansLaJournee(): void
+    {
+        $this->reserve('+2 days +1 hour', '+2 days +5 hours', 'confirmee');
+
         $this->assertSame(
-            [$this->lundi->format('Y-m-d'), $this->lundi->modify('+1 day')->format('Y-m-d'), $this->lundi->modify('+2 days')->format('Y-m-d')],
-            Disponibilite::joursPris($this->v)
+            ['pris' => [], 'partiels' => [$this->lundi->modify('+2 days')->format('Y-m-d') => ['depart' => '15:00', 'retour' => '09:00']]],
+            Disponibilite::calendrier($this->v)
         );
+    }
+
+    // Rendu à 22 h 45, le véhicule n'est libre qu'après la dernière heure proposée : ce jour-là
+    // est pris. Le lendemain, plus rien ne gêne un départ.
+    public function testRetourApresLaDerniereHeureDuCalendrier(): void
+    {
+        $this->reserve('-1 day', '+1 day +825 minutes', 'confirmee');
+
+        $calendrier = Disponibilite::calendrier($this->v);
+
+        $this->assertSame([$this->lundi->format('Y-m-d'), $this->lundi->modify('+1 day')->format('Y-m-d')], $calendrier['pris']);
+        $this->assertArrayNotHasKey($this->lundi->modify('+2 days')->format('Y-m-d'), $calendrier['partiels']);
+    }
+
+    // Une location de nuit, de 23 h à 4 h : la veille, retour possible jusqu'à 22 h mais pas
+    // de départ pour plusieurs jours ; le lendemain, départ dès 6 h mais pas de retour.
+    public function testLocationDeNuit(): void
+    {
+        $this->reserve('+2 days +14 hours', '+2 days +19 hours', 'confirmee');
+
+        $this->assertSame([
+            'pris' => [],
+            'partiels' => [
+                $this->lundi->modify('+2 days')->format('Y-m-d') => ['depart' => null, 'retour' => '22:00'],
+                $this->lundi->modify('+3 days')->format('Y-m-d') => ['depart' => '06:00', 'retour' => null],
+            ],
+        ], Disponibilite::calendrier($this->v));
     }
 
     private function libre(string $debut, string $fin): bool

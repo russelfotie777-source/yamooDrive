@@ -13,6 +13,7 @@
   const fmtJour = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'long' });
   // Initiales des jours, du lundi au dimanche (le 5 janvier 2026 est un lundi).
   const SEMAINE = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(intl, { weekday: 'narrow' }).format(new Date(2026, 0, 5 + i)));
+  // Mêmes bornes que Disponibilite::PREMIERE_HEURE et DERNIERE_HEURE.
   const HEURES = [];
   for (let h = 6; h <= 22; h++) for (const m of ['00', '30']) if (!(h === 22 && m === '30')) HEURES.push(`${String(h).padStart(2, '0')}:${m}`);
   const etroit = matchMedia('(max-width: 760px)');
@@ -26,6 +27,9 @@
       this.min = min ? depuisIso(min) : new Date();
       const prisSource = groupe.closest('[data-pris]');
       this.pris = new Set(prisSource ? JSON.parse(prisSource.dataset.pris || '[]') : []);
+      // Jours où le véhicule revient ou repart : départ possible dès « depart », retour
+      // jusqu'à « retour », null quand c'est impossible ce jour-là.
+      this.partiels = prisSource ? JSON.parse(prisSource.dataset.partiels || '{}') : {};
       const [d, hd] = (this.entreeDebut.value || '').split('T');
       const [f, hf] = (this.entreeFin.value || '').split('T');
       this.debut = d || null;
@@ -153,9 +157,17 @@
       if (rendFocus && this.declencheur) this.declencheur.focus();
     }
 
-    // Une période ne peut pas enjamber un jour déjà réservé.
+    // Une période ne peut pas enjamber un jour déjà réservé, ni partir un jour où le véhicule
+    // repart le soir, ni revenir un jour où il revient le matin. Sur un seul jour, le serveur
+    // juge avec les heures.
     chevauchePris(a, b) {
-      for (let d = depuisIso(a); iso(d) <= b; d = ajoute(d, 1)) if (this.pris.has(iso(d))) return true;
+      for (let d = depuisIso(a); iso(d) <= b; d = ajoute(d, 1)) {
+        const j = iso(d);
+        const p = this.partiels[j];
+        if (this.pris.has(j)) return true;
+        if (!p || a === b) continue;
+        if (j === a ? p.depart === null : j === b ? p.retour === null : true) return true;
+      }
       return false;
     }
 
@@ -163,10 +175,19 @@
       if (!this.debut || this.fin || jour < this.debut || this.chevauchePris(this.debut, jour)) {
         this.debut = jour;
         this.fin = null;
+        // Le véhicule revient ce jour-là : le départ passe à la première heure libre.
+        const depart = this.partiels[jour]?.depart;
+        if (depart && this.heureDebut < depart) this.heureDebut = depart;
       } else {
         this.fin = jour;
         if (this.fin === this.debut && this.heureFin <= this.heureDebut) this.heureFin = '18:00';
-        if (this.popover) this.popover.querySelector('[data-heure="fin"]').value = this.heureFin;
+        // Le véhicule repart ce jour-là : le retour passe à la dernière heure possible.
+        const retour = this.partiels[jour]?.retour;
+        if (retour && this.fin !== this.debut && this.heureFin > retour) this.heureFin = retour;
+      }
+      if (this.popover) {
+        this.popover.querySelector('[data-heure="debut"]').value = this.heureDebut;
+        this.popover.querySelector('[data-heure="fin"]').value = this.heureFin;
       }
       this.focusJour = jour;
       if (plat) this.valide(); else this.rendre();
@@ -213,13 +234,24 @@
             b.textContent = d.getDate();
             b.dataset.jour = j;
             const pris = this.pris.has(j);
+            const partiel = this.partiels[j];
             const passe = j < min;
             let etat = '';
             if (pris) { b.classList.add('cal-pris'); etat = `, ${t('déjà réservé')}`; }
+            if (partiel && !passe) {
+              const cote = partiel.retour === null ? 'matin' : partiel.depart === null ? 'soir' : 'milieu';
+              const heures = [
+                partiel.retour !== null && t('retour possible jusqu’à {heure}', { heure: partiel.retour }),
+                partiel.depart !== null && t('libre dès {heure}', { heure: partiel.depart }),
+              ].filter(Boolean).join(', ');
+              b.classList.add('cal-partiel', `cal-partiel-${cote}`);
+              b.title = heures;
+              etat = `, ${heures}`;
+            }
             if (passe || pris) b.setAttribute('aria-disabled', 'true');
             if (j === aujourdhui) b.classList.add('cal-aujourdhui');
-            if (j === this.debut) { b.classList.add('cal-debut'); etat = `, ${t('départ')}`; if (this.fin) b.classList.add('cal-avec-fin'); }
-            if (j === this.fin) { b.classList.add('cal-fin'); etat = `, ${t('retour')}`; }
+            if (j === this.debut) { b.classList.add('cal-debut'); etat += `, ${t('départ')}`; if (this.fin) b.classList.add('cal-avec-fin'); }
+            if (j === this.fin) { b.classList.add('cal-fin'); etat += `, ${t('retour')}`; }
             if (this.debut && this.fin && j > this.debut && j < this.fin) b.classList.add('cal-entre');
             b.setAttribute('aria-label', fmtLong.format(d) + etat);
             b.setAttribute('aria-pressed', String(j === this.debut || j === this.fin));
