@@ -229,6 +229,51 @@ final class EspaceEquipeTest extends TestCase
         $this->assertSame([], array_filter($journal, fn ($l) => str_starts_with($l, 'Paiement encaissé à l’agence')));
     }
 
+    // Le paiement sur le téléphone a échoué et le client a réglé à l'agence : sa page ne dit
+    // pas qu'il a payé par MTN Mobile Money.
+    public function testEncaisseALAgenceApresUnEchecDuMobileMoney(): void
+    {
+        $r = $this->demandeMobileMoney('+237672894000', 'echec');
+        $cookie = $this->connecteEquipe();
+
+        $this->encaisse($r, $cookie);
+        [, $page] = $this->demande('/reservation/' . $r['code'] . '?j=' . $r['jeton']);
+
+        $apres = Reservations::parCode($r['code']);
+        $this->assertSame(['confirmee', 'paye', 'remise'], [$apres['statut'], $apres['paiement_statut'], $apres['paiement_mode']]);
+        $this->assertStringContainsString('>Paiement reçu par l’équipe</p>', $page);
+        $this->assertStringNotContainsString('Payé par', $page);
+    }
+
+    // La demande attend encore sur le téléphone : l'équipe est prévenue avant d'encaisser, et
+    // le journal garde de quoi la retrouver si le client la valide aussi.
+    public function testEncaisserPendantQuUneDemandeAttendSurLeTelephone(): void
+    {
+        $r = $this->demandeMobileMoney('+237672894084', 'en_cours');
+        $cookie = $this->connecteEquipe();
+
+        [, $page] = $this->demande('/equipe/reservations/' . $r['code'], null, $cookie);
+        $this->assertStringContainsString('data-confirmer="Une demande Mobile Money de ' . e(fcfa($r['total'])) . ' attend encore sur le téléphone du client.', $page);
+
+        $this->encaisse($r, $cookie);
+
+        $this->assertSame('Paiement encaissé à l’agence : ' . fcfa($r['total']) . '. Une demande Mobile Money attendait encore sur le +237672894084 (référence ' . $r['paiement_reference'] . ') : si le client la valide aussi, remboursement à faire.', Reservations::journal($r['id'])[0]['detail']);
+    }
+
+    // Sans demande en attente, ni confirmation ni mention dans le journal.
+    public function testEncaisserSansDemandeEnAttente(): void
+    {
+        $r = $this->reserve(maintenant()->modify('+3 days')->setTime(9, 0), maintenant()->modify('+5 days')->setTime(9, 0), 'demande');
+        $cookie = $this->connecteEquipe();
+
+        [, $page] = $this->demande('/equipe/reservations/' . $r['code'], null, $cookie);
+        $this->assertStringNotContainsString('Une demande Mobile Money', $page);
+
+        $this->encaisse($r, $cookie);
+
+        $this->assertSame('Paiement encaissé à l’agence : ' . fcfa($r['total']) . '.', Reservations::journal($r['id'])[0]['detail']);
+    }
+
     // Une réservation confirmée pour la semaine prochaine n'affiche pas « Retour du
     // véhicule », et un formulaire envoyé quand même ne la termine pas.
     public function testUneLocationAVenirNeSeTerminePas(): void
@@ -260,6 +305,34 @@ final class EspaceEquipeTest extends TestCase
             'expire_le' => maintenant()->modify('+29 minutes')->format('Y-m-d H:i'),
         ]);
         return Reservations::parCode($r['code']);
+    }
+
+    /**
+     * Réservation Mobile Money dont la demande a échoué (numéro en 000) ou attend encore sur le
+     * téléphone (référence de démonstration datée dans une heure : jamais payée pendant le test).
+     */
+    private function demandeMobileMoney(string $numero, string $etat): array
+    {
+        $debut = maintenant()->modify('+3 days')->setTime(9, 0);
+        $r = $this->reserve($debut, $debut->modify('+2 days'), 'attente_paiement');
+        Reservations::maj($r['id'], [
+            'paiement_mode' => 'mobile',
+            'paiement_operateur' => 'mtn',
+            'paiement_numero' => $numero,
+            'paiement_reference' => 'DEMO-' . $r['code'] . '-' . (time() + 3600),
+            'paiement_statut' => $etat,
+            'expire_le' => maintenant()->modify('+29 minutes')->format('Y-m-d H:i'),
+        ]);
+        return Reservations::parCode($r['code']);
+    }
+
+    /** « Marquer comme payée » depuis la page de la réservation. */
+    private function encaisse(array $r, string $cookie): void
+    {
+        [, $page] = $this->demande('/equipe/reservations/' . $r['code'], null, $cookie);
+        preg_match('/name="_csrf" value="([a-f0-9]+)"/', $page, $csrf);
+        [$code] = $this->demande('/equipe/reservations/' . $r['code'], ['_csrf' => $csrf[1], 'action' => 'payee'], $cookie);
+        $this->assertSame(303, $code);
     }
 
     /** Bloque le Jetour T2 depuis la page Flotte et rend la page affichée ensuite. */
