@@ -131,7 +131,9 @@ final class Admin
                 Pages::flash('Réservation confirmée.');
                 break;
             case 'payee':
-                Reservations::maj($r['id'], ['paiement_statut' => 'paye', 'statut' => in_array($r['statut'], ['demande', 'attente_paiement'], true) ? 'confirmee' : $r['statut'], 'expire_le' => null], 'Paiement encaissé à l’agence : ' . fcfa_francais($r['total']) . '.', 'paiement');
+                // L'argent passe par l'équipe, même quand le client avait choisi Mobile Money
+                // en réservant : sa page dit « Paiement reçu par l'équipe », pas « Payé par MTN ».
+                Reservations::maj($r['id'], ['paiement_statut' => 'paye', 'paiement_mode' => 'remise', 'statut' => in_array($r['statut'], ['demande', 'attente_paiement'], true) ? 'confirmee' : $r['statut'], 'expire_le' => null], 'Paiement encaissé à l’agence : ' . fcfa_francais($r['total']) . '.', 'paiement');
                 Pages::flash('Paiement enregistré.');
                 break;
             case 'terminer':
