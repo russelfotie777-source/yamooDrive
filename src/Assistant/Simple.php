@@ -187,8 +187,8 @@ final class Simple
         return $a(t('Je n’ai pas compris. Essayez par exemple « un 7 places sans chauffeur » ou « prix du Prado », ou écrivez à l’équipe sur WhatsApp au {numero}.', ['numero' => $tel]));
     }
 
-    // « ce week-end », « samedi », « demain » dans les six langues : de 9 h à 9 h, ou à 18 h
-    // le dimanche. Un seul jour écrit compte pour une journée, à partir du premier écrit.
+    // « ce week-end », « samedi », « demain », « du samedi au lundi » dans les six langues :
+    // de 9 h à 9 h, ou à 18 h le dimanche du week-end. Un seul jour écrit compte pour une journée.
     private static function periode(string $q): array
     {
         $m = maintenant();
@@ -205,6 +205,15 @@ final class Simple
         }
         $d = self::jour($jours[0], $m)->setTime(9, 0);
         $date = date_texte($d, 'EEEEdMMMM');
+        // « du samedi au lundi », « de demain à jeudi » : retour le jour écrit ensuite, à 9 h.
+        // Un jour qui ne vient pas après le départ (« samedi, ou demain ? ») ou qui le redit
+        // (« demain dimanche ») ne fait pas une période.
+        foreach (array_slice($jours, 1) as $jour) {
+            $f = self::jour($jour, $d)->setTime(9, 0);
+            if ($f > $d && $f->format('N') !== $d->format('N')) {
+                return [$d->format('Y-m-d\TH:i'), $f->format('Y-m-d\TH:i'), t('du {debut} au {fin}', ['debut' => $date, 'fin' => date_texte($f, 'EEEEdMMMM')])];
+            }
+        }
         $quand = $jours[0] === 'demain' ? t('demain ({date})', ['date' => $date]) : t('le {date}', ['date' => $date]);
         return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), $quand];
     }
