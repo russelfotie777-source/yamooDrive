@@ -42,8 +42,8 @@ $facultatif = '<span class="facultatif">' . e(t('facultatif')) . '</span>';
       <section class="etape" aria-labelledby="e1">
         <h2 id="e1" class="etape-titre"><span class="etape-numero">1</span><?= e(t('Votre location')) ?></h2>
         <dl class="recap">
-          <div><dt><?= e(t('Départ')) ?></dt><dd><?= e(t('{date} à {heure}', ['date' => date_texte($demande->debut, 'EEEEdMMMM'), 'heure' => heure($demande->debut)])) ?><span><?= e(lieu($demande->lieuDepart)) ?></span></dd></div>
-          <div><dt><?= e(t('Retour')) ?></dt><dd><?= e(t('{date} à {heure}', ['date' => date_texte($demande->fin, 'EEEEdMMMM'), 'heure' => heure($demande->fin)])) ?><span><?= e(lieu($demande->lieuRetour)) ?></span></dd></div>
+          <div id="c-debut"><dt><?= e(t('Départ')) ?></dt><dd><?= e(t('{date} à {heure}', ['date' => date_texte($demande->debut, 'EEEEdMMMM'), 'heure' => heure($demande->debut)])) ?><span><?= e(lieu($demande->lieuDepart)) ?></span><?= $err('debut') ?></dd></div>
+          <div id="c-fin"><dt><?= e(t('Retour')) ?></dt><dd><?= e(t('{date} à {heure}', ['date' => date_texte($demande->fin, 'EEEEdMMMM'), 'heure' => heure($demande->fin)])) ?><span><?= e(lieu($demande->lieuRetour)) ?></span><?= $err('fin') ?></dd></div>
           <div><dt><?= e(t('Formule')) ?></dt><dd><?= e($avec ? t('Avec chauffeur') : t('Sans chauffeur, vous conduisez')) ?></dd></div>
         </dl>
         <a class="lien-fort" href="<?= e(url('/vehicules/' . $v['slug'], $demande->versParams())) ?>#reserver"><?= e(t('Modifier les dates ou le lieu')) ?></a>
