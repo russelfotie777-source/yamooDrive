@@ -228,10 +228,15 @@ final class Simple
         return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), $quand];
     }
 
-    // « ce week-end (12–13 décembre) » pour le week-end qui commence ce samedi.
+    // « ce week-end (12–13 décembre) » pour le week-end qui commence ce samedi, et « ce
+    // week-end (31 octobre – 1 novembre) » quand le dimanche ouvre un autre mois.
     public static function weekEnd(\DateTimeImmutable $samedi): string
     {
-        return t('ce week-end ({debut}–{fin})', ['debut' => date_texte($samedi, 'd'), 'fin' => date_texte($samedi->modify('+1 day'), 'dMMMM')]);
+        $dimanche = $samedi->modify('+1 day');
+        if ($samedi->format('m') !== $dimanche->format('m')) {
+            return t('ce week-end ({debut} – {fin})', ['debut' => date_texte($samedi, 'dMMMM'), 'fin' => date_texte($dimanche, 'dMMMM')]);
+        }
+        return t('ce week-end ({debut}–{fin})', ['debut' => date_texte($samedi, 'd'), 'fin' => date_texte($dimanche, 'dMMMM')]);
     }
 
     /**
