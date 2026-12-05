@@ -129,6 +129,51 @@ final class AssistantSimpleTest extends TestCase
         $this->assertStringContainsString('sont libres demain', $this->reponse('Guten Morgen, welche Autos sind morgen frei?'));
     }
 
+    public static function matins(): array
+    {
+        return [
+            'por la mañana del sábado' => ['Un coche por la mañana del sábado', 'samedi'],
+            'el sábado por la mañana' => ['Un coche para el sábado por la mañana', 'samedi'],
+            'am Morgen des Samstags' => ['Am Morgen des Samstags ein Auto', 'samedi'],
+            'Samstagmorgen' => ['Ein Auto für Samstagmorgen', 'samedi'],
+            'heute Morgen' => ['Haben Sie heute Morgen ein Auto?', null],
+            'morgens' => ['Sind morgens Autos frei?', null],
+            'esta mañana' => ['¿Tienen un coche esta mañana?', null],
+            'morgen früh' => ['Ein Auto morgen früh', 'demain'],
+            'mañana por la mañana' => ['Un coche para mañana por la mañana', 'demain'],
+            'déjeuner en arabe' => ['سيارة مع سائق لغداء عمل يوم السبت', 'samedi'],
+        ];
+    }
+
+    // « Morgen » et « mañana » disent aussi le matin, « غداء » (le déjeuner) commence comme
+    // « غدا » (demain) : seul le vrai demain donne une location pour demain.
+    #[DataProvider('matins')]
+    public function testLeMatinNEstPasDemain(string $question, ?string $jour): void
+    {
+        $attendu = match ($jour) {
+            'samedi' => maintenant()->modify('next saturday')->setTime(9, 0),
+            'demain' => maintenant()->modify('tomorrow')->setTime(9, 0),
+            null => null,
+        };
+
+        $reponse = $this->reponseComplete($question);
+
+        if ($attendu === null) {
+            $this->assertStringStartsWith('Voici les véhicules qui correspondent', $reponse['texte']);
+            return;
+        }
+        $this->assertSame([$attendu->format('Y-m-d\TH:i'), $attendu->modify('+1 day')->format('Y-m-d\TH:i')], $this->datesDeLaCarte($reponse));
+    }
+
+    // Les voyelles arabes sont facultatives : « غدًا », comme le site l'écrit, est demain.
+    public function testDemainEnArabeAvecSesVoyelles(): void
+    {
+        $demain = maintenant()->modify('tomorrow')->setTime(9, 0);
+
+        $this->assertSame([$demain->format('Y-m-d\TH:i'), $demain->modify('+1 day')->format('Y-m-d\TH:i')], $this->datesDeLaCarte($this->reponseComplete('سيارة غدًا')));
+        $this->assertStringContainsString('L’annulation est gratuite', $this->reponse('هل يمكنني إلْغاء الحجز؟'));
+    }
+
     // Le premier prix annoncé est celui des véhicules trouvés, dans la formule demandée :
     // un 7 places avec chauffeur ne se loue pas au prix du plus petit SUV sans chauffeur.
     public static function formulesDemandees(): array
