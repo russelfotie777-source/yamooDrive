@@ -187,7 +187,8 @@ final class Simple
         return $a(t('Je n’ai pas compris. Essayez par exemple « un 7 places sans chauffeur » ou « prix du Prado », ou écrivez à l’équipe sur WhatsApp au {numero}.', ['numero' => $tel]));
     }
 
-    // « ce week-end », « samedi », « demain » dans les six langues : de 9 h à 9 h, ou à 18 h le dimanche.
+    // « ce week-end », « samedi », « demain » dans les six langues : de 9 h à 9 h, ou à 18 h
+    // le dimanche. Un seul jour écrit compte pour une journée, à partir du premier écrit.
     private static function periode(string $q): array
     {
         $m = maintenant();
@@ -198,20 +199,41 @@ final class Simple
             $dimanche = $samedi->modify('+1 day')->setTime(18, 0);
             return [$samedi->format('Y-m-d\TH:i'), $dimanche->format('Y-m-d\TH:i'), t('ce week-end ({debut}–{fin})', ['debut' => date_texte($samedi, 'd'), 'fin' => date_texte($dimanche, 'dMMMM')])];
         }
-        if (self::contient($q, 'demain')) {
-            $d = $m->modify('tomorrow')->setTime(9, 0);
-            return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), t('demain ({date})', ['date' => date_texte($d, 'EEEEdMMMM')])];
+        $jours = self::joursEcrits($q);
+        if (!$jours) {
+            return [null, null, null];
         }
-        $anglais = ['', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-        foreach (self::JOURS as $n => $noms) {
+        $d = self::jour($jours[0], $m)->setTime(9, 0);
+        $quand = $jours[0] === 'demain' ? t('demain ({date})', ['date' => date_texte($d, 'EEEEdMMMM')]) : date_texte($d, 'EEEEdMMMM');
+        return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), $quand];
+    }
+
+    /**
+     * Jours que le client écrit, dans l'ordre où il les écrit : « du samedi au lundi » part
+     * le samedi, pas le premier jour de la semaine.
+     * @return list<'demain'|int> 'demain' ou le numéro du jour (1 = lundi)
+     */
+    private static function joursEcrits(string $q): array
+    {
+        $trouves = [];
+        foreach (['demain' => self::MOTS['demain']] + self::JOURS as $jour => $noms) {
             foreach ($noms as $nom) {
-                if (str_contains($q, preg_match('/^[a-z]+$/', $nom) ? " $nom" : $nom)) {
-                    $d = $m->modify('next ' . $anglais[$n])->setTime(9, 0);
-                    return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), date_texte($d, 'EEEEdMMMM')];
+                $motif = preg_match('/^[a-z]+$/', $nom) ? " $nom" : $nom;
+                for ($p = strpos($q, $motif); $p !== false; $p = strpos($q, $motif, $p + 1)) {
+                    $trouves[$p] = $jour;
                 }
             }
         }
-        return [null, null, null];
+        ksort($trouves);
+        return array_values($trouves);
+    }
+
+    // Date du jour écrit : demain, ou ce jour de la semaine après $apres (« samedi » le
+    // samedi désigne le suivant).
+    private static function jour(string|int $jour, \DateTimeImmutable $apres): \DateTimeImmutable
+    {
+        $anglais = ['', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+        return $jour === 'demain' ? maintenant()->modify('tomorrow') : $apres->modify('next ' . $anglais[$jour]);
     }
 
     private static function contient(string $q, string $groupe): bool
