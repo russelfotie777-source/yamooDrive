@@ -1314,6 +1314,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .recap dd { margin: 0; color: var(--texte-fort); font-weight: 600; font-variant-numeric: tabular-nums; }
 .recap dd::first-letter { text-transform: uppercase; }
 .recap dd span { display: block; color: var(--texte-discret); font-weight: 400; }
+.recap .champ-erreur { margin-top: var(--e3); font-weight: 400; }
 .recap-compact { border: 0; }
 .recap-compact div { grid-template-columns: 1fr; gap: 0; padding: var(--e4) 0; }
 .recap-compact div + div { border-top: 1px solid var(--bordure); }

@@ -169,8 +169,11 @@ final class Pages
             self::flash(reset($d->erreurs) ?: t('Choisissez vos dates pour réserver.'));
             redirige(url('/vehicules/' . $slug, $d->versParams()) . '#reserver');
         }
+        // Le départ a pu devenir trop proche pendant que le client remplissait le formulaire :
+        // l'erreur s'affiche sous le départ, à côté du lien qui permet de le changer.
         if (!$d->valide()) {
             $erreurs += $d->erreurs;
+            http_response_code(422);
             self::formulaire($d, $erreurs, $ancien);
             return;
         }
