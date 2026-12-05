@@ -174,6 +174,38 @@ final class AssistantSimpleTest extends TestCase
         $this->assertStringContainsString('L’annulation est gratuite', $this->reponse('هل يمكنني إلْغاء الحجز؟'));
     }
 
+    public static function apresDemain(): array
+    {
+        return [
+            'français' => ['Une voiture après-demain'],
+            'anglais' => ['A car the day after tomorrow'],
+            'espagnol' => ['Un coche pasado mañana'],
+            'allemand' => ['Ein Auto übermorgen'],
+            'chinois' => ['后天有车吗'],
+            'arabe' => ['سيارة بعد غدٍ'],
+        ];
+    }
+
+    // « demain » se lit dans « après-demain », « tomorrow » dans « day after tomorrow » :
+    // seul le mot entier compte.
+    #[DataProvider('apresDemain')]
+    public function testApresDemain(string $question): void
+    {
+        $jour = maintenant()->modify('tomorrow +1 day')->setTime(9, 0);
+
+        $reponse = $this->reponseComplete($question);
+
+        $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres après-demain \(' . date_texte($jour, 'EEEEdMMMM') . '\)\./', $reponse['texte']);
+        $this->assertSame([$jour->format('Y-m-d\TH:i'), $jour->modify('+1 day')->format('Y-m-d\TH:i')], $this->datesDeLaCarte($reponse));
+    }
+
+    public function testDeDemainAApresDemain(): void
+    {
+        $demain = maintenant()->modify('tomorrow')->setTime(9, 0);
+
+        $this->assertSame([$demain->format('Y-m-d\TH:i'), $demain->modify('+1 day')->format('Y-m-d\TH:i')], $this->datesDeLaCarte($this->reponseComplete('Une voiture de demain à après-demain')));
+    }
+
     // Le premier prix annoncé est celui des véhicules trouvés, dans la formule demandée :
     // un 7 places avec chauffeur ne se loue pas au prix du plus petit SUV sans chauffeur.
     public static function formulesDemandees(): array
