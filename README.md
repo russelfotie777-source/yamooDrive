@@ -18,7 +18,7 @@ En ligne, derrière un proxy ou un CDN qui chiffre à la place du serveur (Cloud
 
 Le serveur de développement (`php -S`) ne sert lui-même que `assets/` ; toute autre adresse passe par les routes, si bien que `.env`, `.git` et la base ne sortent pas non plus. Ce serveur prend une adresse qui finit par une extension (`agenda.ics`, `/en/robots.txt`) pour le nom du script : `index.php` lui rend le sien, et ces adresses suivent les mêmes routes que sous Apache.
 
-Un paramètre envoyé en liste (`?j[]=1`), qu’aucun formulaire du site ne produit, compte pour absent : la page répond comme sans lui (réservation introuvable, catalogue complet) au lieu de tomber en erreur 500. Seules les pièces jointes du conducteur arrivent en liste, par `$_FILES`.
+Un paramètre envoyé en liste (`?j[]=1`), qu’aucun formulaire du site ne produit, compte pour absent : la page répond comme sans lui (réservation introuvable, catalogue complet) au lieu de tomber en erreur 500. Seules les pièces jointes du conducteur arrivent en liste, par `$_FILES`. De même, un formulaire de réservation qui arrive sans ses dates, envoyées dans des champs cachés, repart de la fiche du véhicule avec le message de la date manquante. Si le départ est devenu trop proche pendant que le client remplissait le formulaire, l’erreur s’affiche sous le départ du récapitulatif, au-dessus du lien « Modifier les dates ou le lieu ».
 
 ## Tests
 
