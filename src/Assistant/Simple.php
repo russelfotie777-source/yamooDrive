@@ -258,12 +258,15 @@ final class Simple
         return false;
     }
 
-    // Minuscules, accents latins retirés, ponctuation remplacée par des espaces.
+    // Minuscules, accents latins et voyelles arabes retirés, ponctuation remplacée par des
+    // espaces. Les voyelles (« غدًا », « السَّبت ») et le trait d'allongement (« ســيارة »)
+    // sont facultatifs en arabe : les mots-clés sont écrits sans.
     private static function normalise(string $t): string
     {
         $t = mb_strtolower($t, 'UTF-8');
         $t = \Normalizer::normalize($t, \Normalizer::FORM_D);
         $t = preg_replace('/(?<=[a-z])\p{Mn}+/u', '', $t);
+        $t = preg_replace('/[\x{064B}-\x{0652}\x{0670}\x{0640}]/u', '', $t);
         $t = \Normalizer::normalize($t, \Normalizer::FORM_C);
         $t = strtr($t, ['ß' => 'ss', '-' => ' ']);
         $t = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $t);
