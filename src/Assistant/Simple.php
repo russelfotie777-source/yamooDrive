@@ -203,7 +203,7 @@ final class Simple
         if (self::contient($q, 'weekend')) {
             $samedi = $m->modify((int) $m->format('N') === 6 && (int) $m->format('H') < 7 ? 'today' : 'next saturday')->setTime(9, 0);
             $dimanche = $samedi->modify('+1 day')->setTime(18, 0);
-            return [$samedi->format('Y-m-d\TH:i'), $dimanche->format('Y-m-d\TH:i'), t('ce week-end ({debut}–{fin})', ['debut' => date_texte($samedi, 'd'), 'fin' => date_texte($dimanche, 'dMMMM')])];
+            return [$samedi->format('Y-m-d\TH:i'), $dimanche->format('Y-m-d\TH:i'), self::weekEnd($samedi)];
         }
         $jours = self::joursEcrits($q);
         if (!$jours) {
@@ -226,6 +226,17 @@ final class Simple
             default => t('le {date}', ['date' => $date]),
         };
         return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), $quand];
+    }
+
+    // « ce week-end (12–13 décembre) » pour le week-end qui commence ce samedi, et « ce
+    // week-end (31 octobre – 1 novembre) » quand le dimanche ouvre un autre mois.
+    public static function weekEnd(\DateTimeImmutable $samedi): string
+    {
+        $dimanche = $samedi->modify('+1 day');
+        if ($samedi->format('m') !== $dimanche->format('m')) {
+            return t('ce week-end ({debut} – {fin})', ['debut' => date_texte($samedi, 'dMMMM'), 'fin' => date_texte($dimanche, 'dMMMM')]);
+        }
+        return t('ce week-end ({debut}–{fin})', ['debut' => date_texte($samedi, 'd'), 'fin' => date_texte($dimanche, 'dMMMM')]);
     }
 
     /**

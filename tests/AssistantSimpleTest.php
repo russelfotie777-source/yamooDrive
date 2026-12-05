@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Yamoo\Assistant\Simple;
 use Yamoo\Base;
 use Yamoo\Flotte;
+use Yamoo\Langue;
 
 // Réponses intégrées de l'assistant, utilisées sans clé d'API ou quand l'API ne répond pas.
 #[RequiresPhpExtension('pdo_sqlite')]
@@ -50,6 +51,27 @@ final class AssistantSimpleTest extends TestCase
     public function testCeWeekEnd(): void
     {
         $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres ce week-end /', $this->reponse('Une voiture pour ce week-end'));
+    }
+
+    public static function weekEnds(): array
+    {
+        return [
+            'même mois en français' => ['fr', '2026-12-12', 'ce week-end (12–13 décembre)'],
+            'même mois en allemand' => ['de', '2026-12-12', 'an diesem Wochenende (12.–13. Dezember)'],
+            'deux mois en français' => ['fr', '2026-10-31', 'ce week-end (31 octobre – 1 novembre)'],
+            'deux mois en anglais' => ['en', '2026-10-31', 'this weekend (31 October – 1 November)'],
+            'deux mois en allemand' => ['de', '2026-10-31', 'an diesem Wochenende (31. Oktober – 1. November)'],
+            'deux années en espagnol' => ['es', '2033-12-31', 'este fin de semana (31 de diciembre – 1 de enero)'],
+            'deux mois en chinois' => ['zh', '2026-10-31', '本周末（10月31日—11月1日）'],
+        ];
+    }
+
+    // « (31–1 novembre) » placerait le samedi en novembre ; en allemand, le jour seul prend
+    // son point.
+    #[DataProvider('weekEnds')]
+    public function testTexteDuWeekEnd(string $langue, string $samedi, string $attendu): void
+    {
+        $this->assertSame($attendu, Langue::dans($langue, fn () => Simple::weekEnd(date_locale("$samedi 09:00"))));
     }
 
     public function testJourDeLaSemaine(): void
