@@ -15,7 +15,7 @@ $anciennete = !empty($conducteur['permis']) ? date_locale($conducteur['permis'])
       <form method="post"><?= champ_csrf() ?><button class="bouton bouton-petit bouton-plein" name="action" value="confirmer">Confirmer</button></form>
     <?php endif ?>
     <?php if (in_array('payee', $actions, true)): ?>
-      <form method="post"><?= champ_csrf() ?><button class="bouton bouton-petit bouton-contour" name="action" value="payee">Marquer comme payée</button></form>
+      <form method="post"<?php if ($r['paiement_statut'] === 'en_cours'): ?> data-confirmer="Une demande Mobile Money de <?= e(fcfa($r['total'])) ?> attend encore sur le téléphone du client. S’il la valide aussi, il faudra le rembourser. Marquer comme payée ?"<?php endif ?>><?= champ_csrf() ?><button class="bouton bouton-petit bouton-contour" name="action" value="payee">Marquer comme payée</button></form>
     <?php endif ?>
     <?php if (in_array('annuler', $actions, true)): ?>
       <form method="post" data-confirmer="Annuler la réservation <?= e($r['code']) ?> ?"><?= champ_csrf() ?><button class="bouton bouton-petit bouton-danger" name="action" value="annuler">Annuler</button></form>

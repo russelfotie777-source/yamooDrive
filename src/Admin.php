@@ -131,7 +131,15 @@ final class Admin
                 Pages::flash('Réservation confirmée.');
                 break;
             case 'payee':
-                Reservations::maj($r['id'], ['paiement_statut' => 'paye', 'statut' => in_array($r['statut'], ['demande', 'attente_paiement'], true) ? 'confirmee' : $r['statut'], 'expire_le' => null], 'Paiement encaissé à l’agence : ' . fcfa_francais($r['total']) . '.', 'paiement');
+                // L'argent passe par l'équipe, même quand le client avait choisi Mobile Money
+                // en réservant : sa page dit « Paiement reçu par l'équipe », pas « Payé par MTN ».
+                $note = 'Paiement encaissé à l’agence : ' . fcfa_francais($r['total']) . '.';
+                // Le site ne peut pas retirer une demande déjà envoyée au téléphone, et ne la
+                // suit plus une fois la réservation payée : le journal garde de quoi la retrouver.
+                if ($r['paiement_statut'] === 'en_cours') {
+                    $note .= ' Une demande Mobile Money attendait encore sur le ' . $r['paiement_numero'] . ' (référence ' . $r['paiement_reference'] . ') : si le client la valide aussi, remboursement à faire.';
+                }
+                Reservations::maj($r['id'], ['paiement_statut' => 'paye', 'paiement_mode' => 'remise', 'statut' => in_array($r['statut'], ['demande', 'attente_paiement'], true) ? 'confirmee' : $r['statut'], 'expire_le' => null], $note, 'paiement');
                 Pages::flash('Paiement enregistré.');
                 break;
             case 'terminer':
