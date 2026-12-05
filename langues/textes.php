@@ -516,6 +516,7 @@ return [
     'Week-end à Kribi ou Limbé' => ['Weekend in Kribi or Limbe', 'Fin de semana en Kribi o Limbe', 'Wochenende in Kribi oder Limbe', '克里比或林贝周末游', 'نهاية أسبوع في كريبي أو ليمبي'],
     'Yamoo Drive, accueil' => ['Yamoo Drive, home', 'Yamoo Drive, inicio', 'Yamoo Drive, Startseite', 'Yamoo Drive 首页', 'Yamoo Drive، الصفحة الرئيسية'],
     'Yaoundé' => ['Yaoundé', 'Yaundé', 'Yaoundé', '雅温得', 'ياوندي'],
+    'après-demain ({date})' => ['the day after tomorrow ({date})', 'pasado mañana ({date})', 'übermorgen ({date})', '后天（{date}）', 'بعد غد ({date})'],
     'avec chauffeur' => ['with a driver', 'con conductor', 'mit Fahrer', '带司机', 'مع سائق'],
     'ce week-end ({debut}–{fin})' => ['this weekend ({debut}–{fin})', 'este fin de semana ({debut}–{fin})', 'an diesem Wochenende ({debut}–{fin})', '本周末（{debut}—{fin}）', 'في نهاية هذا الأسبوع ({debut}–{fin})'],
     'demain ({date})' => ['tomorrow ({date})', 'mañana ({date})', 'morgen ({date})', '明天（{date}）', 'غدًا ({date})'],
