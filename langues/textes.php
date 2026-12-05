@@ -518,7 +518,7 @@ return [
     'Yaoundé' => ['Yaoundé', 'Yaundé', 'Yaoundé', '雅温得', 'ياوندي'],
     'après-demain ({date})' => ['the day after tomorrow ({date})', 'pasado mañana ({date})', 'übermorgen ({date})', '后天（{date}）', 'بعد غد ({date})'],
     'avec chauffeur' => ['with a driver', 'con conductor', 'mit Fahrer', '带司机', 'مع سائق'],
-    'ce week-end ({debut}–{fin})' => ['this weekend ({debut}–{fin})', 'este fin de semana ({debut}–{fin})', 'an diesem Wochenende ({debut}–{fin})', '本周末（{debut}—{fin}）', 'في نهاية هذا الأسبوع ({debut}–{fin})'],
+    'ce week-end ({debut}–{fin})' => ['this weekend ({debut}–{fin})', 'este fin de semana ({debut}–{fin})', 'an diesem Wochenende ({debut}.–{fin})', '本周末（{debut}—{fin}）', 'في نهاية هذا الأسبوع ({debut}–{fin})'],
     'demain ({date})' => ['tomorrow ({date})', 'mañana ({date})', 'morgen ({date})', '明天（{date}）', 'غدًا ({date})'],
     'du {debut} au {fin}' => ['from {debut} to {fin}', 'del {debut} al {fin}', 'vom {debut} bis {fin}', '{debut}至{fin}', 'من {debut} إلى {fin}'],
     'déjà réservé' => ['already booked', 'ya reservado', 'bereits gebucht', '已被预订', 'محجوز'],
