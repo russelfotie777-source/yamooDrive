@@ -45,6 +45,7 @@ final class Simple
         'bonjour' => ['bonjour', 'bonsoir', 'salut', 'hello', ' hi ', 'hola', 'hallo', 'guten tag', 'guten morgen', '你好', 'مرحبا', 'السلام'],
         'weekend' => ['week end', 'weekend', 'fin de semana', 'wochenende', '周末', 'نهاية الاسبوع', 'نهاية الأسبوع'],
         'demain' => ['demain', 'tomorrow', 'manana', 'morgen', '明天', 'غدا'],
+        'apres-demain' => ['apres demain', 'day after tomorrow', 'pasado manana', 'ubermorgen', '后天', 'بعد غد', 'بعد الغد'],
     ];
 
     private const JOURS = [
@@ -187,8 +188,9 @@ final class Simple
         return $a(t('Je n’ai pas compris. Essayez par exemple « un 7 places sans chauffeur » ou « prix du Prado », ou écrivez à l’équipe sur WhatsApp au {numero}.', ['numero' => $tel]));
     }
 
-    // « ce week-end », « samedi », « demain », « du samedi au lundi » dans les six langues :
-    // de 9 h à 9 h, ou à 18 h le dimanche du week-end. Un seul jour écrit compte pour une journée.
+    // « ce week-end », « samedi », « demain », « après-demain », « du samedi au lundi » dans
+    // les six langues : de 9 h à 9 h, ou à 18 h le dimanche du week-end. Un seul jour écrit
+    // compte pour une journée.
     private static function periode(string $q): array
     {
         $m = maintenant();
@@ -218,36 +220,53 @@ final class Simple
                 return [$d->format('Y-m-d\TH:i'), $f->format('Y-m-d\TH:i'), t('du {debut} au {fin}', ['debut' => $date, 'fin' => date_texte($f, 'EEEEdMMMM')])];
             }
         }
-        $quand = $jours[0] === 'demain' ? t('demain ({date})', ['date' => $date]) : t('le {date}', ['date' => $date]);
+        $quand = match ($jours[0]) {
+            'demain' => t('demain ({date})', ['date' => $date]),
+            'apres-demain' => t('après-demain ({date})', ['date' => $date]),
+            default => t('le {date}', ['date' => $date]),
+        };
         return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), $quand];
     }
 
     /**
      * Jours que le client écrit, dans l'ordre où il les écrit : « du samedi au lundi » part
-     * le samedi, pas le premier jour de la semaine.
-     * @return list<'demain'|int> 'demain' ou le numéro du jour (1 = lundi)
+     * le samedi, pas le premier jour de la semaine. Un mot lu dans un plus long ne compte
+     * pas : « demain » dans « après-demain », « tomorrow » dans « day after tomorrow ».
+     * @return list<'demain'|'apres-demain'|int> le numéro d'un jour de la semaine : 1 = lundi
      */
     private static function joursEcrits(string $q): array
     {
         $trouves = [];
-        foreach (['demain' => self::MOTS['demain']] + self::JOURS as $jour => $noms) {
+        foreach (['apres-demain' => self::MOTS['apres-demain'], 'demain' => self::MOTS['demain']] + self::JOURS as $jour => $noms) {
             foreach ($noms as $nom) {
                 $motif = preg_match('/^[a-z]+$/', $nom) ? " $nom" : $nom;
                 for ($p = strpos($q, $motif); $p !== false; $p = strpos($q, $motif, $p + 1)) {
-                    $trouves[$p] = $jour;
+                    $trouves[$p] ??= [$jour, strlen($motif)];
                 }
             }
         }
         ksort($trouves);
-        return array_values($trouves);
+        $jours = [];
+        $finDuMot = 0;
+        foreach ($trouves as $p => [$jour, $longueur]) {
+            if ($p >= $finDuMot) {
+                $jours[] = $jour;
+                $finDuMot = $p + $longueur;
+            }
+        }
+        return $jours;
     }
 
-    // Date du jour écrit : demain, ou ce jour de la semaine après $apres (« samedi » le
-    // samedi désigne le suivant).
+    // Date du jour écrit : demain, après-demain, ou ce jour de la semaine après $apres
+    // (« samedi » le samedi désigne le suivant).
     private static function jour(string|int $jour, \DateTimeImmutable $apres): \DateTimeImmutable
     {
         $anglais = ['', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-        return $jour === 'demain' ? maintenant()->modify('tomorrow') : $apres->modify('next ' . $anglais[$jour]);
+        return match ($jour) {
+            'demain' => maintenant()->modify('tomorrow'),
+            'apres-demain' => maintenant()->modify('tomorrow +1 day'),
+            default => $apres->modify('next ' . $anglais[$jour]),
+        };
     }
 
     private static function contient(string $q, string $groupe): bool
