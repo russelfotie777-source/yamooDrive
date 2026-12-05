@@ -192,8 +192,10 @@ final class Simple
     private static function periode(string $q): array
     {
         $m = maintenant();
-        // « Guten Morgen » salue, il ne demande pas un véhicule pour demain (« morgen »).
-        $q = str_replace(' guten morgen ', ' ', $q);
+        // « morgen » et « mañana » disent aussi le matin : « Guten Morgen » salue, et « heute
+        // Morgen », « morgens », « por la mañana del sábado » ne demandent pas un véhicule
+        // pour demain. « morgen früh », « mañana por la mañana » restent demain.
+        $q = preg_replace('/ (?:(?:guten|heute|am|jeden|diesen) morgen|morgens|(?:la|las|esta|esa) mananas?)(?= )/', '', $q);
         if (self::contient($q, 'weekend')) {
             $samedi = $m->modify((int) $m->format('N') === 6 && (int) $m->format('H') < 7 ? 'today' : 'next saturday')->setTime(9, 0);
             $dimanche = $samedi->modify('+1 day')->setTime(18, 0);
