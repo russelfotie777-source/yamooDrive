@@ -44,19 +44,19 @@ final class AssistantSimpleTest extends TestCase
 
     public function testDemainDonneLesVehiculesLibres(): void
     {
-        $this->assertStringStartsWith('Pour demain (' . date_texte(maintenant()->modify('tomorrow'), 'EEEEdMMMM') . ')', $this->reponse('Quels véhicules sont libres demain ?'));
+        $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres demain \(' . date_texte(maintenant()->modify('tomorrow'), 'EEEEdMMMM') . '\)\./', $this->reponse('Quels véhicules sont libres demain ?'));
     }
 
     public function testCeWeekEnd(): void
     {
-        $this->assertStringStartsWith('Pour ce week-end', $this->reponse('Une voiture pour ce week-end'));
+        $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres ce week-end /', $this->reponse('Une voiture pour ce week-end'));
     }
 
     public function testJourDeLaSemaine(): void
     {
         $samedi = date_texte(maintenant()->modify('next saturday'), 'EEEEdMMMM');
 
-        $this->assertStringStartsWith("Pour $samedi", $this->reponse('Un SUV libre samedi ?'));
+        $this->assertMatchesRegularExpression("/^\\d+ véhicules sont libres le $samedi\\./", $this->reponse('Un SUV libre samedi ?'));
     }
 
     public function testGutenMorgenEstUneSalutation(): void
@@ -67,7 +67,7 @@ final class AssistantSimpleTest extends TestCase
     public function testGutenMorgenNePorteSurAucuneDate(): void
     {
         $this->assertStringNotContainsString('demain', $this->reponse('Guten Morgen, welche Autos haben Sie?'));
-        $this->assertStringStartsWith('Pour demain', $this->reponse('Guten Morgen, welche Autos sind morgen frei?'));
+        $this->assertStringContainsString('sont libres demain', $this->reponse('Guten Morgen, welche Autos sind morgen frei?'));
     }
 
     // Le premier prix annoncé est celui des véhicules trouvés, dans la formule demandée :

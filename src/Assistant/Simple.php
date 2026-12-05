@@ -154,7 +154,7 @@ final class Simple
             if (!$libres) {
                 return $a(t('Aucun véhicule n’est libre {quand}. Essayez d’autres dates ou écrivez-nous sur WhatsApp au {numero}.', ['quand' => $quand, 'numero' => $tel]));
             }
-            return $a(t('Pour {quand}, {libres, plural, one {# véhicule est libre} other {# véhicules sont libres}}.', ['quand' => $quand, 'libres' => $libres])
+            return $a(t('{libres, plural, one {# véhicule est libre} other {# véhicules sont libres}} {quand}.', ['quand' => $quand, 'libres' => $libres])
                 . ($places ? ' ' . t('Avec {places} places ou plus.', ['places' => $places]) : '')
                 . ' ' . t('Voici les moins chers, avec le prix total. Touchez un véhicule pour réserver.'));
         }
@@ -204,7 +204,8 @@ final class Simple
             return [null, null, null];
         }
         $d = self::jour($jours[0], $m)->setTime(9, 0);
-        $quand = $jours[0] === 'demain' ? t('demain ({date})', ['date' => date_texte($d, 'EEEEdMMMM')]) : date_texte($d, 'EEEEdMMMM');
+        $date = date_texte($d, 'EEEEdMMMM');
+        $quand = $jours[0] === 'demain' ? t('demain ({date})', ['date' => $date]) : t('le {date}', ['date' => $date]);
         return [$d->format('Y-m-d\TH:i'), $d->modify('+1 day')->format('Y-m-d\TH:i'), $quand];
     }
 
