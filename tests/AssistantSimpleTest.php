@@ -44,19 +44,78 @@ final class AssistantSimpleTest extends TestCase
 
     public function testDemainDonneLesVehiculesLibres(): void
     {
-        $this->assertStringStartsWith('Pour demain (' . date_texte(maintenant()->modify('tomorrow'), 'EEEEdMMMM') . ')', $this->reponse('Quels véhicules sont libres demain ?'));
+        $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres demain \(' . date_texte(maintenant()->modify('tomorrow'), 'EEEEdMMMM') . '\)\./', $this->reponse('Quels véhicules sont libres demain ?'));
     }
 
     public function testCeWeekEnd(): void
     {
-        $this->assertStringStartsWith('Pour ce week-end', $this->reponse('Une voiture pour ce week-end'));
+        $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres ce week-end /', $this->reponse('Une voiture pour ce week-end'));
     }
 
     public function testJourDeLaSemaine(): void
     {
         $samedi = date_texte(maintenant()->modify('next saturday'), 'EEEEdMMMM');
 
-        $this->assertStringStartsWith("Pour $samedi", $this->reponse('Un SUV libre samedi ?'));
+        $this->assertMatchesRegularExpression("/^\\d+ véhicules sont libres le $samedi\\./", $this->reponse('Un SUV libre samedi ?'));
+    }
+
+    public static function duSamediAuLundi(): array
+    {
+        return [
+            'français' => ['Un SUV du samedi au lundi'],
+            'anglais' => ['A car from Saturday to Monday'],
+            'espagnol' => ['Un coche del sábado al lunes'],
+            'allemand' => ['Ein Auto von Samstag bis Montag'],
+            'chinois' => ['周六到周一有车吗'],
+            'arabe' => ['سيارة من السبت إلى الاثنين'],
+        ];
+    }
+
+    // Le départ est le premier jour écrit, pas le premier de la semaine, et le retour le
+    // second : « du samedi au lundi » ne donne ni lundi ni une seule journée.
+    #[DataProvider('duSamediAuLundi')]
+    public function testDuSamediAuLundi(string $question): void
+    {
+        $samedi = maintenant()->modify('next saturday')->setTime(9, 0);
+        $lundi = $samedi->modify('+2 days');
+
+        $reponse = $this->reponseComplete($question);
+
+        $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres du ' . date_texte($samedi, 'EEEEdMMMM') . ' au ' . date_texte($lundi, 'EEEEdMMMM') . '\./', $reponse['texte']);
+        $this->assertSame([$samedi->format('Y-m-d\TH:i'), $lundi->format('Y-m-d\TH:i')], $this->datesDeLaCarte($reponse));
+    }
+
+    public function testDeDemainAUnJourDeLaSemaine(): void
+    {
+        $demain = maintenant()->modify('tomorrow')->setTime(9, 0);
+        $retour = $demain->modify('+3 days');
+
+        $reponse = $this->reponseComplete('Le X50 de demain à ' . date_texte($retour, 'EEEE') . ' ?');
+
+        $this->assertStringStartsWith('Le Jetour X50 est libre du ' . date_texte($demain, 'EEEEdMMMM') . ' au ' . date_texte($retour, 'EEEEdMMMM') . '. Total : ', $reponse['texte']);
+        $this->assertStringContainsString('pour 3 jours', $reponse['texte']);
+        $this->assertSame([$demain->format('Y-m-d\TH:i'), $retour->format('Y-m-d\TH:i')], $this->datesDeLaCarte($reponse));
+    }
+
+    // « demain dimanche » nomme deux fois le même jour : une journée, pas une semaine.
+    public function testUnJourQuiRediLeDepartNeFaitPasUnePeriode(): void
+    {
+        $demain = maintenant()->modify('tomorrow')->setTime(9, 0);
+
+        $reponse = $this->reponseComplete('Une voiture demain ' . date_texte($demain, 'EEEE'));
+
+        $this->assertSame([$demain->format('Y-m-d\TH:i'), $demain->modify('+1 day')->format('Y-m-d\TH:i')], $this->datesDeLaCarte($reponse));
+    }
+
+    // « samedi, ou demain ? » hésite entre deux jours : demain ne peut pas être le retour.
+    public function testUnJourAvantLeDepartNeFaitPasUnePeriode(): void
+    {
+        $samedi = maintenant()->modify('next saturday')->setTime(9, 0);
+
+        $reponse = $this->reponseComplete('Une voiture samedi, ou demain ?');
+
+        $this->assertMatchesRegularExpression('/^\d+ véhicules sont libres le ' . date_texte($samedi, 'EEEEdMMMM') . '\./', $reponse['texte']);
+        $this->assertSame([$samedi->format('Y-m-d\TH:i'), $samedi->modify('+1 day')->format('Y-m-d\TH:i')], $this->datesDeLaCarte($reponse));
     }
 
     public function testGutenMorgenEstUneSalutation(): void
@@ -67,7 +126,7 @@ final class AssistantSimpleTest extends TestCase
     public function testGutenMorgenNePorteSurAucuneDate(): void
     {
         $this->assertStringNotContainsString('demain', $this->reponse('Guten Morgen, welche Autos haben Sie?'));
-        $this->assertStringStartsWith('Pour demain', $this->reponse('Guten Morgen, welche Autos sind morgen frei?'));
+        $this->assertStringContainsString('sont libres demain', $this->reponse('Guten Morgen, welche Autos sind morgen frei?'));
     }
 
     // Le premier prix annoncé est celui des véhicules trouvés, dans la formule demandée :
@@ -129,6 +188,18 @@ final class AssistantSimpleTest extends TestCase
 
     private function reponse(string $question): string
     {
-        return (new Simple())->reponds([['role' => 'user', 'texte' => $question]])['texte'];
+        return $this->reponseComplete($question)['texte'];
+    }
+
+    private function reponseComplete(string $question): array
+    {
+        return (new Simple())->reponds([['role' => 'user', 'texte' => $question]]);
+    }
+
+    /** @return array{0: string, 1: string} départ et retour du lien de la première carte */
+    private function datesDeLaCarte(array $reponse): array
+    {
+        parse_str((string) parse_url($reponse['cartes'][0]['lien'], PHP_URL_QUERY), $params);
+        return [$params['debut'] ?? '', $params['fin'] ?? ''];
     }
 }
