@@ -162,6 +162,13 @@ final class Pages
         $erreurs = [];
         $erreursPieces = [];
 
+        // Le formulaire envoie les dates dans des champs cachés : sans elles (formulaire
+        // bricolé, robot), il n'y a ni devis ni récapitulatif à montrer. On repart de la fiche.
+        if (!$d->aDesDates()) {
+            $d->valide();
+            self::flash(reset($d->erreurs) ?: t('Choisissez vos dates pour réserver.'));
+            redirige(url('/vehicules/' . $slug, $d->versParams()) . '#reserver');
+        }
         if (!$d->valide()) {
             $erreurs += $d->erreurs;
             self::formulaire($d, $erreurs, $ancien);
